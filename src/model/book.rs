@@ -33,7 +33,7 @@ impl Book {
     }
 
     /// 全ての本を取得
-    /// * `return`: 全ての本
+    /// * `return`: 本のパスと最後に読んだページ
     pub fn get_all(&self) -> error::Result<Vec<(PathBuf, usize)>> {
         self.get_books()
     }
@@ -42,7 +42,7 @@ impl Book {
 /// private methods
 impl Book {
     /// 本を取得
-    /// * `return`: 本
+    /// * `return`: 本のパスと最後に読んだページ
     fn get_books(&self) -> error::Result<Vec<(PathBuf, usize)>> {
         let mut stmt = self.conn
             .prepare("SELECT `path`, `page` FROM `books`")

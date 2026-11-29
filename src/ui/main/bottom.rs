@@ -31,11 +31,11 @@ pub(crate) fn view(
         }).unwrap_or(0);
 
         pagers.push(format!("{}", image_index + 1));
-        file_names.push(image.file_name().as_str());
+        file_names.push(image.file_name().to_string().to_owned());
 
         if index < selected_images.len() - 1 {
             pagers.push("-".to_string());
-            file_names.push(" - ");
+            file_names.push(" - ".to_string());
         }
     }
 

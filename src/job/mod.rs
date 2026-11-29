@@ -1,0 +1,31 @@
+mod token;
+mod file_scan;
+mod book_scan;
+
+pub(crate) use token::ScanToken;
+pub(crate) use file_scan::ScanJob as FileScanJob;
+pub(crate) use book_scan::ScanJob as BookScanJob;
+
+use std::path::PathBuf;
+use crate::file;
+
+/// ファイルスキャン結果
+/// * `Found` - ライブラリ、ライブラリのインデックス、本インスタンスと、開くページインデックス
+/// * `Failed` - ファイルが見つからなかった
+pub(crate) enum FileScanResult {
+    Found {
+        library: file::Library,
+        volume: Option<usize>,
+        book: file::Book,
+        page: Option<usize>,
+    },
+    Failed { path: PathBuf, error: String },
+}
+
+/// 本スキャン結果
+/// * `Found` - 本インスタンスと、開くページインデックス
+/// * `Failed` - 本が見つからなかった
+pub(crate) enum BookScanResult {
+    Found { book: file::Book },
+    Failed { path: PathBuf, error: String },
+}

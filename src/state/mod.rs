@@ -3,7 +3,7 @@ mod token;
 pub(crate) use token::SettingToken;
 pub(crate) use token::ErrorToken;
 
-use crate::{config, file, lang, update};
+use crate::{config, file, lang, update, job};
 
 /// アプリケーションの状態
 pub(crate) struct State {
@@ -16,6 +16,8 @@ pub(crate) struct State {
 
 /// ジョブ
 pub(crate) struct Job {
+    pub file_scan_job: job::FileScanJob,
+    pub book_scan_job: job::BookScanJob,
     pub update_job: update::UpdateJob,
 }
 

@@ -1,16 +1,16 @@
 use std::path::PathBuf;
-use crate::{error, file, model};
+use crate::{error, file, model, job};
 
 /// ファイルオープンダイアログを開いて選択結果を追加する
 /// * `label` - フィルターのラベル
-/// * `open_files` - 開いているファイル
 /// * `book_model` - 本のモデル
+/// * `file_scan_job` - ファイルのスキャンジョブ
 /// * `is_open_last_page` - 最後に読んだページを開くかどうか
 /// * `return` - ファイルを開けたかどうか
 pub(crate) fn file(
     label: &str,
-    open_files: &mut file::OpenFiles,
     book_model: &mut model::Book,
+    file_scan_job: &mut job::FileScanJob,
     is_open_last_page: bool,
 ) -> error::Result<bool> {
     let extensions = file::Extension::to_archive_vec();
@@ -23,22 +23,22 @@ pub(crate) fn file(
     // ファイルを追加
     open_path(
         path,
-        open_files,
         book_model,
+        file_scan_job,
         is_open_last_page,
     )
 }
 
 /// フォルダオープンダイアログを開いて選択結果を追加する
 /// * `label` - フィルターのラベル
-/// * `open_files` - 開いているファイル
 /// * `book_model` - 本のモデル
+/// * `file_scan_job` - ファイルのスキャンジョブ
 /// * `is_open_last_page` - 最後に読んだページを開くかどうか
 /// * `return` - ファイルを開けたかどうか
 pub(crate) fn folder(
     label: &str,
-    open_files: &mut file::OpenFiles,
     book_model: &mut model::Book,
+    file_scan_job: &mut job::FileScanJob,
     is_open_last_page: bool,
 ) -> error::Result<bool> {
     let extensions = file::Extension::to_archive_vec();
@@ -51,89 +51,83 @@ pub(crate) fn folder(
     // ファイルを追加
     open_path(
         path,
-        open_files,
         book_model,
+        file_scan_job,
         is_open_last_page,
     )
 }
 
 /// ドロップされたファイルを処理
 /// * `dropped_files` - ドロップされたファイル
-/// * `open_files` - 開いているファイル
 /// * `book_model` - 本のモデル
+/// * `file_scan_job` - ファイルのスキャンジョブ
 /// * `is_open_last_page` - 最後に読んだページを開くかどうか
 /// * `return` - ファイルを開けたかどうか
 pub(crate) fn drop(
     dropped_files: Vec<PathBuf>,
-    open_files: &mut file::OpenFiles,
     book_model: &mut model::Book,
+    file_scan_job: &mut job::FileScanJob,
     is_open_last_page: bool,
 ) -> error::Result<bool> {
     let Some(file) = dropped_files.first() else {
         return Ok(false);
     };
 
-    let books = if is_open_last_page {
-        book_model.get_all()?
-    } else {
-        Vec::new()
-    };
-
     // ファイルを追加
     open_path(
         Some(file.to_path_buf()),
-        open_files,
         book_model,
+        file_scan_job,
         is_open_last_page,
     )
 }
 
 /// OS の「このアプリで開く」やコマンドライン引数のファイルを処理
 /// * `path` - ファイルのパス
-/// * `open_files` - 開いているファイル
+/// * `book_model` - 本のモデル
+/// * `file_scan_job` - ファイルのスキャンジョブ
+/// * `is_open_last_page` - 最後に読んだページを開くかどうか
+/// * `return` - ファイルを開けたかどうか
 pub(crate) fn launch(
     path: PathBuf,
-    open_files: &mut file::OpenFiles,
     book_model: &mut model::Book,
+    file_scan_job: &mut job::FileScanJob,
     is_open_last_page: bool,
 ) -> error::Result<bool> {
-    let books = if is_open_last_page {
-        book_model.get_all()?
-    } else {
-        Vec::new()
-    };
-
     // ファイルを追加
     open_path(
         Some(path),
-        open_files,
         book_model,
+        file_scan_job,
         is_open_last_page,
     )
 }
 
 /// ファイルを追加
 /// * `path` - ファイルのパス
-/// * `open_files` - 開いているファイル
 /// * `book_model` - 本のモデル
+/// * `file_scan_job` - ファイルのスキャンジョブ
 /// * `is_open_last_page` - 最後に読んだページを開くかどうか
 /// * `return`: ファイルを開けたかどうか
 fn open_path(
     path: Option<PathBuf>,
-    open_files: &mut file::OpenFiles,
     book_model: &mut model::Book,
+    file_scan_job: &mut job::FileScanJob,
     is_open_last_page: bool,
 ) -> error::Result<bool> {
-    if let Some(path) = path {
-        let books = if is_open_last_page {
-            book_model.get_all()?
-        } else {
-            Vec::<(PathBuf, usize)>::new()
-        };
+    let Some(path) = path else {
+        return Ok(false);
+    };
 
-        // ファイルを追加
-        return open_files.build_book(path, books);
-    }
+    // 最後に読んだページを取得
+    let books_last_page = if is_open_last_page {
+        book_model.get_all()?
+    } else {
+        Vec::<(PathBuf, usize)>::new()
+    };
 
-    Ok(false)
+    // ファイルを追加
+    file_scan_job.run(path, books_last_page);
+
+    Ok(true)
 }

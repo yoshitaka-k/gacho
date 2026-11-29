@@ -10,16 +10,17 @@ use crate::file;
 // JPEG の巨大 EXIF 用に大きめに設定
 const HEADER_BYTES: u64 = 256 * 1024;
 
+/// アーカイブ内のファイル
 #[derive(Clone, Getters, Setters)]
 #[getset(get = "pub")]
 pub(crate) struct ArchiveFile {
-    /// アーカイブ内のファイルのインデックス
+    /// ファイルのインデックス
     index: usize,
 
-    /// ファイル名
+    /// ファイルのファイル名
     file_name: String,
 
-    /// ファイルのパス
+    /// ファイルの相対パス
     relative_path: PathBuf,
 
     /// ファイルの幅・高さ

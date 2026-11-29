@@ -1,4 +1,4 @@
-use crate::{state, config, error, lang, event, file, ui, model, update};
+use crate::{state, config, error, lang, event, file, ui, model, update, job};
 use crate::event::input;
 
 /// 描画用のウィジェット
@@ -57,6 +57,8 @@ impl Render {
 
         // ジョブを作成
         let job = state::Job {
+            file_scan_job: job::FileScanJob::new(cc.egui_ctx.clone()),
+            book_scan_job: job::BookScanJob::new(cc.egui_ctx.clone()),
             update_job: update::UpdateJob::new(cc.egui_ctx.clone()),
         };
 
@@ -81,8 +83,8 @@ impl eframe::App for Render {
     /// * `ui` - UI
     /// * `frame` - フレーム
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        // 更新結果を取得
-        self.job.update_job.result(&mut self.state.update_token);
+        // ジョブ結果を取得
+        self.job_results();
 
         // OS から渡されたファイルを処理
         self.open_from_os();
@@ -104,6 +106,36 @@ impl eframe::App for Render {
 
 /// private methods
 impl Render {
+    /// ジョブ結果を取得
+    fn job_results(&mut self) {
+        // 本のスキャンジョブ結果を取得
+        self.job.file_scan_job.result(&mut self.state.config, &mut self.state.files);
+
+        // 本のスキャンジョブ結果を取得
+        self.job.book_scan_job.result(&mut self.state.config, &mut self.state.files);
+
+        // 更新結果を取得
+        self.job.update_job.result(&mut self.state.update_token);
+    }
+
+    /// OS の「このアプリで開く」やコマンドライン引数のファイルを処理
+    fn open_from_os(&mut self) {
+        let Some(path) = event::launch::take_path() else {
+            return;
+        };
+
+        // ファイルを開く
+        let result = event::open::launch(
+            path,
+            &mut self.book_model,
+            &mut self.job.file_scan_job,
+            *self.state.config.open_last_page(),
+        );
+
+        // ファイルを開く結果を処理
+        self.open_result(result);
+    }
+
     /// 入力イベントを処理
     /// * `ui` - UI
     fn input_events(&mut self, ui: &mut egui::Ui) {
@@ -122,45 +154,6 @@ impl Render {
         // キーイベントを処理
         input::arrow_left(ui, &mut self.pending_actions);
         input::arrow_right(ui, &mut self.pending_actions);
-    }
-
-    /// OS の「このアプリで開く」やコマンドライン引数のファイルを処理
-    fn open_from_os(&mut self) {
-        let Some(path) = event::launch::take_path() else {
-            return;
-        };
-
-        // ファイルを開く
-        let result = event::open::launch(
-            path,
-            &mut self.state.files,
-            &mut self.book_model,
-            *self.state.config.open_last_page(),
-        );
-        self.open_result(result);
-    }
-
-    /// ファイルを開く結果を処理
-    /// * `result` - ファイルを開く結果
-    fn open_result(&mut self, result: error::Result<bool>) {
-        // エラーモーダルをリセット
-        self.state.error_token.reset();
-
-        // ファイルを開く結果を処理
-        match result {
-            Ok(true) => {
-                // 最後に読んだページを保存
-                self.save_last_page();
-
-                // 画面に表示させるページリストを作成
-                self.state.files.build_spreads(
-                    *self.state.config.cover_layout(),
-                    *self.state.config.page_layout()
-                );
-            }
-            Ok(false) => {},
-            Err(e) => self.state.error_token.show(e),
-        }
     }
 
     /// イベントアクションを処理
@@ -200,6 +193,29 @@ impl Render {
         // 最後に読んだページを保存
         if is_save_page {
             self.save_last_page();
+        }
+    }
+
+    /// ファイルを開く結果を処理
+    /// * `result` - ファイルを開く結果
+    fn open_result(&mut self, result: error::Result<bool>) {
+        // エラーモーダルをリセット
+        self.state.error_token.reset();
+
+        // ファイルを開く結果を処理
+        match result {
+            Ok(true) => {
+                // 最後に読んだページを保存
+                self.save_last_page();
+
+                // 画面に表示させるページリストを作成
+                self.state.files.build_spreads(
+                    *self.state.config.cover_layout(),
+                    *self.state.config.page_layout()
+                );
+            }
+            Ok(false) => {},
+            Err(e) => self.state.error_token.show(e),
         }
     }
 

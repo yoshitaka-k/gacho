@@ -1,0 +1,130 @@
+//! ファイルを開いたときに、Library と Book を作成するジョブ
+
+use std::path::PathBuf;
+use std::sync::{mpsc, Arc};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use crate::{config, file, job};
+
+// ジョブの世代の初期値
+const GENERATION_INIT: u64 = 0;
+// ジョブの世代の加算数
+const GENERATION_STEP: u64 = 1;
+
+/// ファイルスキャンジョブ
+pub(crate) struct ScanJob {
+    /// コンテキスト
+    ctx: egui::Context,
+
+    /// ジョブ結果を送信するチャネル
+    result_tx: mpsc::Sender<(u64, job::FileScanResult)>,
+    /// ジョブ結果を受信するチャネル
+    result_rx: mpsc::Receiver<(u64, job::FileScanResult)>,
+
+    /// ジョブ実行世代
+    generation: Arc<AtomicU64>,
+
+    /// ジョブ実行中のカウント
+    running_count: Arc<AtomicU64>,
+}
+
+impl ScanJob {
+    /// 新しいジョブを作成
+    /// * `ctx` - コンテキスト
+    /// * `return` - ジョブインスタンス
+    pub fn new(ctx: egui::Context) -> Self {
+        let (result_tx, result_rx) = mpsc::channel();
+        Self {
+            ctx,
+            result_tx,
+            result_rx,
+            generation: Arc::new(AtomicU64::new(GENERATION_INIT)),
+            running_count: Arc::new(AtomicU64::new(0)),
+        }
+    }
+
+    /// ジョブを実行
+    /// * `path` - ファイルパス
+    /// * `books_last_page` - 最後に読んだページ
+    pub fn run(&self,
+        path: PathBuf,
+        books_last_page: Vec<(PathBuf, usize)>
+    ) {
+        // スキャントークンを作成
+        let token: job::ScanToken = job::ScanToken {
+            generation: self.generation.load(Ordering::Relaxed),
+            current: Arc::clone(&self.generation),
+        };
+
+        // コンテキストと結果送信チャネルをクローン
+        let ctx = self.ctx.clone();
+        let result_tx = self.result_tx.clone();
+
+        // ジョブ実行中のカウントを増やす
+        self.running_count.fetch_add(GENERATION_STEP, Ordering::Relaxed);
+        let running_count = Arc::clone(&self.running_count);
+
+        // ジョブを実行
+        std::thread::spawn(move || {
+            // ベースディレクトリを取得
+            let base_dir = path.parent().unwrap_or(&path).to_path_buf();
+
+            // ライブラリを作成
+            let mut library = file::Library::new();
+            let mut volume: Option<usize> = None;
+
+            // 本を作成
+            let mut book = file::Book::new();
+            let mut page: Option<usize> = None;
+
+            let result = catch_unwind(AssertUnwindSafe(|| {
+                // ライブラリを作成
+                library.build_entries(path.clone(), &books_last_page)
+            }));
+
+            // 本を作成
+            book.build_entries(&token, path.clone(), &base_dir);
+
+            // ファイル名からインデックスを取得
+            let file_name = file::file_name(&path);
+            volume = library.get_index_by_path(&path);
+            page = book.get_index_by_filename(&file_name.to_string());
+
+            // ジョブ結果を送信
+            let _ = result_tx.send((token.generation, job::FileScanResult::Found {
+                library,
+                volume,
+                book,
+                page,
+            }));
+
+            // ジョブ実行中のカウントを減らす
+            running_count.fetch_sub(1, Ordering::Relaxed);
+
+            // 再描画を要求
+            ctx.request_repaint();
+        });
+    }
+
+    /// ジョブ結果を受信
+    /// * `config` - 設定
+    /// * `open_files` - 開いているファイルの情報
+    pub fn result(&self,
+        config: &config::Config,
+        open_files: &mut file::OpenFiles,
+    ) {
+        // ジョブ結果を受信
+        while let Ok((generation, result)) = self.result_rx.try_recv() {
+            if generation != self.generation.load(Ordering::Relaxed) { continue; }
+
+            // ジョブ結果を反映
+            open_files.file_scan_result(config, result);
+        }
+    }
+
+    /// ジョブをキャンセル
+    pub fn stop_running(&self) {
+        // ジョブ実行世代を更新
+        self.generation.fetch_add(GENERATION_STEP, Ordering::Relaxed);
+    }
+}

@@ -33,10 +33,12 @@ impl LibraryEntry {
     /// * `file_name` - ファイルの名前
     /// * `return` - ライブラリのエントリ
     pub fn new(path: PathBuf, file_name: String, last_page: Option<usize>) -> Self {
-        // ファイルの一意な ID を発行
-        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-
-        Self { id, path, file_name, last_page }
+        Self {
+            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+            path,
+            file_name,
+            last_page,
+        }
     }
 }
 
@@ -90,7 +92,10 @@ impl Library {
     /// ライブラリにエントリを追加
     /// * `path` - ファイルのパス
     /// * `books_last_page` - 本のリスト
-    pub fn build_entries(&mut self, path: PathBuf, books_last_page: &Vec<(PathBuf, usize)>) -> error::Result<()> {
+    pub fn build_entries(&mut self,
+        path: PathBuf,
+        books_last_page: &Vec<(PathBuf, usize)>
+    ) -> error::Result<()> {
         // ベースディレクトリを取得
         let base_dir = path.parent().unwrap_or(&path).to_path_buf();
 
@@ -149,7 +154,11 @@ impl Library {
     /// * `base_dir` - ベースディレクトリのパス
     /// * `books_last_page` - 本のリスト
     /// * `return` - 結果
-    fn find_file(&mut self, path: &Path, base_dir: &Path, books_last_page: &Vec<(PathBuf, usize)>) -> error::Result<()> {
+    fn find_file(&mut self,
+        path: &Path,
+        base_dir: &Path,
+        books_last_page: &Vec<(PathBuf, usize)>
+    ) -> error::Result<()> {
         // メタデータを取得
         let metadata = path.metadata().map_err(|e| {
             error::GachoError::from_io(e, path.to_path_buf())
@@ -220,10 +229,6 @@ impl Library {
     /// * `path` - ファイルのパス
     /// * `return` - ファイルの名前
     fn get_file_name(&self, path: &Path) -> String {
-        if let Some(file_name) = path.file_name() {
-            file_name.to_string_lossy().to_string()
-        } else {
-            "".to_string()
-        }
+        file::file_name(path).to_string()
     }
 }

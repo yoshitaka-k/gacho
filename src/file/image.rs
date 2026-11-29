@@ -22,9 +22,6 @@ pub struct Image {
     /// ファイルの相対パス
     relative_path: PathBuf,
 
-    /// 画像ファイルの名前
-    file_name: String,
-
     /// ファイルの拡張子
     extension: file::Extension,
 
@@ -49,24 +46,10 @@ impl Image {
     pub fn new(
         path: PathBuf,
         relative_path: PathBuf,
-        file_name: Option<String>,
         size: Option<egui::Vec2>,
         bytes: Option<Vec<u8>>,
         archive_index: Option<usize>,
     ) -> Result<Self, error::GachoError> {
-        // ファイル名を取得
-        let file_name = if let Some(file_name) = file_name {
-            file_name
-        } else {
-            if let Some(name) = path.file_name() {
-                name.to_string_lossy().to_string()
-            } else {
-                return Err(error::GachoError::file_error(
-                    "File name not found".to_string(), path.clone()
-                ));
-            }
-        };
-
         // ファイル拡張子を取得
         let extension = if let Some(ext) = path.extension() {
             file::Extension::from_str(ext)
@@ -106,19 +89,21 @@ impl Image {
             Arc::new([])
         };
 
-        // ファイルの一意な ID を発行
-        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-
         Ok(Self {
-            id,
+            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             path,
             relative_path,
-            file_name,
             extension,
             size,
             bytes,
             archive_index: archive_index.unwrap_or(0),
         })
+    }
+
+    /// ファイル名を取得
+    /// * `return` - ファイル名
+    pub fn file_name(&self) -> std::borrow::Cow<'_, str> {
+        file::file_name(&self.relative_path)
     }
 
     /// ファイルがアーカイブかどうかを判断

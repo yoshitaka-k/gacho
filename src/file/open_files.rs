@@ -1,7 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use getset::{Getters, MutGetters, Setters};
 
-use crate::{config, file, error};
+use crate::{config, file, error, job};
 
 const DEFAULT_PAGE: usize = 0;
 
@@ -129,13 +129,20 @@ impl OpenFiles {
     /// ページから現在のページリストのインデックスを取得
     /// * `page` - ページ
     /// * `return` - 現在のページリストのインデックス
-    pub fn get_current_by_page(&self, page: usize) -> Option<usize> {
+    pub fn current_by_page(&self, page: usize) -> Option<usize> {
         self.spreads.iter().position(|spread| {
             match spread {
                 Spread::Single { index } => *index == page,
                 Spread::Pair { left, right } => *left == page || *right == page,
             }
         })
+    }
+
+    /// 現在の本を取得
+    /// * `return` - 現在の本
+    pub fn current_library(&self) -> Option<&file::LibraryEntry> {
+        let Some(index) = self.volume else { return None; };
+        self.library.get(index)
     }
 
     /// 画面に表示させるページリストを作成
@@ -198,7 +205,7 @@ impl OpenFiles {
             None
         } else {
             Some(
-                self.page.and_then(|page| self.get_current_by_page(page))
+                self.page.and_then(|page| self.current_by_page(page))
                     .unwrap_or(DEFAULT_PAGE)
             )
         };
@@ -252,121 +259,126 @@ impl OpenFiles {
     }
 
     /// 左へのインデックス
+    ///
+    /// 読み込み方向によって前後が変わる
+    ///
     /// * `config` - 設定
-    /// * `return` - 左へのインデックス
-    pub fn left_page(&mut self, config: &config::Config) -> error::Result<Option<usize>> {
-        match config.read_from() {
+    /// * `return` - 左へのインデックス、前後のライブラリを読み込んだかどうか
+    pub fn left_page(&mut self,
+        config: &config::Config
+    ) -> error::Result<(Option<usize>, bool)> {
+        let (page, library) = match config.read_from() {
             config::ReadFrom::RightToLeft => {
-                self.next_page(config)?;
+                 self.next_page(config)
             }
             config::ReadFrom::LeftToRight => {
-                self.prev_page(config)?;
+                self.prev_page(config)
             }
-        }
+        }?;
 
-        Ok(self.page)
+        Ok((page, library))
     }
 
     /// 右へのインデックス
-    // 読み込み方向によって前後が変わる
+    ///
+    /// 読み込み方向によって前後が変わる
+    ///
     /// * `config` - 設定
-    /// * `return` - 右へのインデックス
-    pub fn right_page(&mut self, config: &config::Config) -> error::Result<Option<usize>> {
-        match config.read_from() {
+    /// * `return` - 右へのインデックス、前後のライブラリを読み込んだかどうか
+    pub fn right_page(&mut self,
+        config: &config::Config
+    ) -> error::Result<(Option<usize>, bool)> {
+        let (page, library) = match config.read_from() {
             config::ReadFrom::RightToLeft => {
-                self.prev_page(config)?;
+                self.prev_page(config)
             }
             config::ReadFrom::LeftToRight => {
-                self.next_page(config)?;
+                self.next_page(config)
             }
-        }
+        }?;
 
-        Ok(self.page)
+        Ok((page, library))
     }
 
     /// 左端のページへのインデックス
+    ///
+    /// 読み込み方向によって前後が変わる
+    ///
     /// * `config` - 設定
-    /// * `return` - 左端のページへのインデックス
-    pub fn leftmost_page(&mut self, config: &config::Config) -> error::Result<Option<usize>> {
-        match config.read_from() {
+    /// * `return` - 左端のページへのインデックス、前後のライブラリを読み込んだかどうか
+    pub fn leftmost_page(&mut self,
+        config: &config::Config
+    ) -> error::Result<(Option<usize>, bool)> {
+        let (page, library) = match config.read_from() {
             config::ReadFrom::RightToLeft => {
-                self.last_page(config)?;
+                self.last_page(config)
             }
             config::ReadFrom::LeftToRight => {
-                self.first_page(config)?;
+                self.first_page(config)
             }
-        }
+        }?;
 
-        Ok(self.page)
+        Ok((page, library))
     }
 
     /// 右端のページへのインデックス
+    ///
+    /// 読み込み方向によって前後が変わる
+    ///
     /// * `config` - 設定
-    /// * `return` - 右端のページへのインデックス
-    pub fn rightmost_page(&mut self, config: &config::Config) -> error::Result<Option<usize>> {
-        match config.read_from() {
+    /// * `return` - 右端のページへのインデックス、前後のライブラリを読み込んだかどうか
+    pub fn rightmost_page(&mut self, config: &config::Config
+    ) -> error::Result<(Option<usize>, bool)> {
+        let (page, library) = match config.read_from() {
             config::ReadFrom::RightToLeft => {
-                self.first_page(config)?;
+                self.first_page(config)
             }
             config::ReadFrom::LeftToRight => {
-                self.last_page(config)?;
+                self.last_page(config)
+            }
+        }?;
+
+        Ok((page, library))
+    }
+
+    /// スキャン結果を取得
+    /// * `config` - 設定
+    /// * `result` - スキャン結果
+    pub fn file_scan_result(&mut self,
+        config: &config::Config,
+        result: job::FileScanResult
+    ) {
+        match result {
+            job::FileScanResult::Found { library, volume, book, page } => {
+                self.library = library;
+                self.volume = volume;
+                self.book = book;
+                self.page = page;
+                self.build_spreads(*config.cover_layout(), *config.page_layout());
+            }
+            job::FileScanResult::Failed { path, error } => {
+                log::error!("Failed: {} {}", path.display(), error);
+            }
+        }
+    }
+
+    /// スキャン結果を取得
+    /// * `config` - 設定
+    /// * `result` - スキャン結果
+    pub fn book_scan_result(&mut self,
+        config: &config::Config,
+        result: job::BookScanResult
+    ) {
+        match result {
+            job::BookScanResult::Found { book } => {
+                self.book = book;
+                self.build_spreads(*config.cover_layout(), *config.page_layout());
+            }
+            job::BookScanResult::Failed { path, error } => {
+                log::error!("Failed: {} {}", path.display(), error);
             }
         }
 
-        Ok(self.page)
-    }
-
-    /// ライブラリと本を構築
-    /// * `path` - ドロップされたファイルのパス
-    /// * `books_last_page` - 本のリスト
-    /// * `return` - 結果
-    pub fn build_book(&mut self,
-        path: PathBuf,
-        books_last_page: Vec<(PathBuf, usize)>,
-    ) -> error::Result<bool> {
-        // ライブラリにファイルを追加
-        let mut library = file::Library::new();
-        library.build_entries(path.clone(), &books_last_page)?;
-
-        // ライブラリのインデックスを取得
-        let volume = if path.is_dir() {
-            Some(0)
-        } else {
-            library.get_index_by_path(&path)
-        };
-
-        // ライブラリからエントリを取得
-        let Some(entry) = library.get(volume.unwrap_or(0)) else { return Ok(false); };
-        let library_path = entry.path();
-
-        // 画像ファイルかディレクトリかを判断
-        let open_path = if file::is_image(&path) {
-            path.clone()
-        } else {
-            library_path.clone()
-        };
-
-        // 最後に読んだページを取得
-        let last_page = if !books_last_page.is_empty() {
-            if !file::is_image(&open_path) {
-                books_last_page.iter().find(|(p, _)| *p == open_path).map(|(_, p)| p).copied()
-            } else {
-                // 画像ファイルの場合は、画像ファイルを基準に開くので、
-                // 最後に読んだページを取得しない
-                None
-            }
-        } else {
-            None
-        };
-
-        // 本を開く
-        if !self.open_book(open_path, last_page)? { return Ok(false); }
-
-        // ライブラリと本を更新
-        self.library = library;
-        self.volume = volume;
-
-        Ok(true)
     }
 }
 
@@ -402,13 +414,17 @@ impl OpenFiles {
 
     /// 次のページを取得
     /// * `config` - 設定
-    /// * `return` - 次のページ
-    fn next_page(&mut self, config: &config::Config) -> error::Result<Option<usize>> {
+    /// * `return` - 次のページ、次のライブラリを読み込んだかどうか
+    fn next_page(&mut self,
+        config: &config::Config
+    ) -> error::Result<(Option<usize>, bool)> {
         if self.is_last_page() {
             // 次のライブラリを読み込む
             if self.read_next_library(*config.open_last_page())? {
                 // ページリストを再構築
                 self.build_spreads(*config.cover_layout(), *config.page_layout());
+
+                return Ok((self.page, true));
             }
         } else {
             if self.page_add() {
@@ -416,18 +432,22 @@ impl OpenFiles {
             }
         }
 
-        Ok(self.page)
+        Ok((self.page, false))
     }
 
     /// 前のページを取得
     /// * `config` - 設定
-    /// * `return` - 前のページ
-    fn prev_page(&mut self, config: &config::Config) -> error::Result<Option<usize>> {
+    /// * `return` - 前のページ、前のライブラリを読み込んだかどうか
+    fn prev_page(&mut self,
+        config: &config::Config
+    ) -> error::Result<(Option<usize>, bool)> {
         if self.is_first_page() {
             // 前のライブラリを読み込む
             if self.read_prev_library(*config.open_last_page())? {
                 // ページリストを再構築
                 self.build_spreads(*config.cover_layout(), *config.page_layout());
+
+                return Ok((self.page, true));
             }
         } else {
             if self.page_subtract() {
@@ -435,13 +455,15 @@ impl OpenFiles {
             }
         }
 
-        Ok(self.page)
+        Ok((self.page, false))
     }
 
     /// 最後のページを取得
     /// * `config` - 設定
-    /// * `return` - 最後のページ
-    fn last_page(&mut self, config: &config::Config) -> error::Result<Option<usize>> {
+    /// * `return` - 最後のページ、次のライブラリを読み込んだかどうか
+    fn last_page(&mut self,
+        config: &config::Config
+    ) -> error::Result<(Option<usize>, bool)> {
         if self.is_last_page() {
             // 次のライブラリを読み込む
             if self.read_next_library(*config.open_last_page())? {
@@ -453,25 +475,29 @@ impl OpenFiles {
             self.update_page();
         }
 
-        Ok(self.page)
+        Ok((self.page, false))
     }
 
     /// 最初のページを取得
     /// * `config` - 設定
     /// * `return` - 最初のページ
-    fn first_page(&mut self, config: &config::Config) -> error::Result<Option<usize>> {
+    fn first_page(&mut self,
+        config: &config::Config
+    ) -> error::Result<(Option<usize>, bool)> {
         if self.is_first_page() {
             // 前のライブラリを読み込む
             if self.read_prev_library(*config.open_last_page())? {
                 // ページリストを再構築
                 self.build_spreads(*config.cover_layout(), *config.page_layout());
+
+                return Ok((self.page, true));
             }
         } else {
             self.current_spread = Some(0);
             self.update_page();
         }
 
-        Ok(self.page)
+        Ok((self.page, false))
     }
 
     /// ページを更新
@@ -493,45 +519,6 @@ impl OpenFiles {
                 entry.set_last_page(Some(page));
             }
         }
-    }
-
-    /// 本を開く
-    /// * `path` - ファイルのパス
-    /// * `last_page` - 最後に読んだページ
-    /// * `return` - 結果
-    fn open_book(&mut self, path: PathBuf, last_page: Option<usize>) -> error::Result<bool> {
-        // 新しい本を作成
-        let mut book = file::Book::new();
-
-        // ファイルを一時ファイルにコピー
-        let image_name = book.open_from_path_to_temp(path.clone())?;
-
-        // 一時ファイルに画像が追加されていない場合はスキップ
-        if book.is_temp_empty() { return Ok(false); }
-
-        // 一時ファイルから本を開く
-        if !book.open_from_temp_to_book(&path)? { return Ok(false); }
-
-        // 本に画像が追加されていない場合はスキップ
-        if book.is_empty() { return Ok(false); }
-
-        // 画像ファイルから開かれたら、ページインデックスを取得
-        let mut page = if let Some(image_name) = image_name {
-            book.get_index_by_filename(&image_name)
-        } else {
-            Some(DEFAULT_PAGE)
-        };
-
-        // 最後に読んだページを設定
-        if let Some(last_page) = last_page {
-            page = Some(last_page);
-        }
-
-        // 本を更新
-        self.book = book;
-        self.page = page;
-
-        Ok(true)
     }
 
     /// 次のライブラリを読み込む
@@ -599,8 +586,7 @@ impl OpenFiles {
         let path = entry.path().clone();
         let last_page = entry.last_page();
 
-        // 新しい本を開く
-        self.open_book(path, if open_last_page { *last_page } else { None })
+        Ok(true)
     }
 
     /// 次のファイルを取得

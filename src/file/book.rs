@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use getset::{Getters, MutGetters, Setters};
 
-use crate::{file, error};
+use crate::{file, error, job};
 
 /// 本の情報
 #[derive(Getters, MutGetters, Setters)]
@@ -13,15 +13,12 @@ pub struct Book {
     archive: Option<file::Archive>,
 
     /// 本の名前
-    #[getset(get = "pub")]
+    #[getset(get = "pub", set = "pub")]
     title: String,
 
     /// パス
     #[getset(get = "pub")]
     path: PathBuf,
-
-    /// 一時ファイルのパス
-    temp_path: Vec<PathBuf>,
 }
 
 /// public methods
@@ -34,7 +31,6 @@ impl Book {
             archive: None,
             title: String::new(),
             path: PathBuf::new(),
-            temp_path: vec![],
         }
     }
 
@@ -50,19 +46,12 @@ impl Book {
         self.images.is_empty()
     }
 
-    /// 一時ファイルが空かどうかを取得
-    /// * `return` - 一時ファイルが空かどうか
-    pub fn is_temp_empty(&self) -> bool {
-        self.temp_path.is_empty()
-    }
-
     /// 本をクリア
     pub fn clear(&mut self) {
         self.title = String::new();
         self.images.clear();
         self.archive = None;
         self.path = PathBuf::new();
-        self.temp_path.clear();
     }
 
     /// ファイルのIDを取得
@@ -124,91 +113,59 @@ impl Book {
         })
     }
 
-    /// 画像を追加
-    /// * `path` - ドロップされたファイルのパス
-    /// * `return` - 結果
-    pub fn open_from_path_to_temp(&mut self, path: PathBuf) -> error::Result<Option<String>> {
-        // parent() は path を借りるので、先に PathBuf にして借用を終わらせる
-        let base_dir = path.parent().unwrap_or(&path).to_path_buf();
-
-        // ファイル名の控えを用意
-        let mut image_name: Option<String> = None;
-
-        // 一時ファイルをクリア
-        self.temp_path.clear();
-
+    /// 本を構築
+    /// * `token` - スキャントークン
+    /// * `path` - 開くファイルのパス
+    /// * `base_dir` - ベースディレクトリ
+    pub fn build_entries(&mut self,
+        token: &job::ScanToken,
+        path: PathBuf,
+        base_dir: &Path,
+    ) {
+        // 画像ファイルの場合
         if file::is_image(&path) {
-            // 画像ファイルの場合は、同ディレクトリの他の画像ファイルも検索する
             if let Some(parent) = path.parent() {
-                // ファイルを検索
-                self.find_file(&parent.to_path_buf(), &base_dir)?;
+                // 画像ファイルだったら親フォルダ名を本の名前に設定
+                let title = file::file_name(&path);
+                self.title = title.to_string();
 
-                // 画像ファイルの場合は、ファイル名を控えておく
-                image_name = if let Some(file_name) = path.file_name() {
-                    Some(file_name.to_string_lossy().into_owned())
-                } else {
-                    None
-                };
+                // ファイルを検索
+                let _ = self.find_file(&token, &parent.to_path_buf(), &base_dir);
             }
+
         } else {
-            // ファイルを検索
-            self.find_file(&path, &base_dir)?;
+            // 画像ファイル以外の場合（アーカイブ or ディレクトリ）
+            let _ = self.find_file(&token, &path, &base_dir);
         }
 
-        Ok(image_name)
+        self.sort();
     }
 
-    /// 一時ファイルから本を開く
+    /// 本構造体に入れる画像ファイル情報を新規作成
+    /// * `path` - ドロップされたファイルのパス
     /// * `base_dir` - ドロップされたパスの親（相対パスの基準）
     /// * `return` - 結果
-    pub fn open_from_temp_to_book(&mut self, path: &Path) -> error::Result<bool> {
-        if self.temp_path.is_empty() {
-            return Err(error::GachoError::file_error(
-                "No files to open".to_string(),
-                path.to_path_buf(),
-            ));
+    pub fn image_new(&mut self,
+        path: &Path,
+        base_dir: &Path,
+    ) -> error::Result<()> {
+        // 相対パスを取得
+        let relative_path = path.strip_prefix(base_dir)
+            .unwrap_or(&path)
+            .to_path_buf();
+
+        // ファイルがアーカイブかどうかを判断
+        if file::is_image(&path) {
+            self.image_new_image(path, &relative_path)?;
+        } else if file::is_archive(&path) {
+            self.image_new_archive(path, &relative_path)?;
         }
 
-        // parent() は path を借りるので、先に PathBuf にして借用を終わらせる
-        let base_dir = path.parent().unwrap_or(&path).to_path_buf();
-
-        // 画像から開いたときは画像だけ、それ以外でアーカイブがあれば先頭の1冊だけ
-        let prefer_archive = !file::is_image(&path)
-            && self.temp_path.iter().any(|temp| file::is_archive(temp));
-
-        // 一時パス一覧を順番に処理
-        for temp in std::mem::take(&mut self.temp_path) {
-            // アーカイブを優先する場合
-            if prefer_archive {
-                if !file::is_archive(&temp) { continue; }
-                self.image_new(&temp, &base_dir)?;
-                break;
-            }
-
-            // 画像の場合
-            if !file::is_image(&temp) { continue; }
-
-            // 画像を新規作成して登録
-            self.image_new(&temp, &base_dir)?;
-        }
-
-        // ファイルをパス順にソート
-        self.sort();
-
-        // 本の名前を取得
-        if let Some(image) = self.images.first() {
-            let title = self.find_title(&image);
-            self.title = self.extract_book_title(&title);
-        }
-
-        Ok(true)
+        Ok(())
     }
-}
 
-/// private methods
-impl Book {
     /// ファイルをパス順にソート
-    fn sort(&mut self) {
+    pub fn sort(&mut self) {
         let mut temp_paths = Vec::new();
         for image in &self.images {
             temp_paths.push(image.relative_path().clone());
@@ -224,7 +181,10 @@ impl Book {
 
         self.images = sorted_images;
     }
+}
 
+/// private methods
+impl Book {
     /// ファイル名から本のタイトルを取り出す。
     /// 同人形式を先に試し、一致しなければ簡易形式を試す。
     fn extract_book_title(&self, name: &str) -> String {
@@ -239,60 +199,75 @@ impl Book {
     /// 本の名前を取得
     /// * `image` - 画像のインスタンス
     /// * `return` - 本の名前（拡張子なしのファイル名）
-    fn find_title(&self, image: &file::Image) -> String {
-        let mut path = image.path().clone();
-
+    fn find_title(&self, path: &mut PathBuf) -> String {
         // アーカイブの場合は、ファイル名を取得
-        let title = if matches!(image.extension(), file::Extension::Zip | file::Extension::Cbz) {
+        if file::is_archive(&path) {
             // 拡張子を削除したファイル名を取得
             path.set_extension("");
-            if let Some(name) = path.file_name() {
-                name.to_string_lossy().trim().to_string()
-            } else {
-                image.file_name().clone()
-            }
-
-        // ファイルの場合は、ファイル名を取得
-        } else if path.is_file() {
-            if let Some(parent) = path.parent() {
-                if let Some(parent_name) = parent.file_name() {
-                    parent_name.to_string_lossy().to_string()
-                } else {
-                    image.file_name().clone()
-                }
-            } else {
-                image.file_name().clone()
-            }
+            file::file_name(path).to_string()
         } else {
-            let replace_path = format!("/{}", image.file_name());
-            image.relative_path().clone().to_string_lossy().replace(&replace_path, "")
+            file::file_name(path).to_string()
+        }
+    }
+
+    /// エラーファイルを追加
+    /// * `token` - スキャントークン
+    /// * `path` - ファイルパス
+    /// * `error` - エラー
+    fn error_file(
+        &mut self,
+        token: &job::ScanToken,
+        path: &Path,
+        error: String,
+    ) -> error::Result<()> {
+        let result = job::FileScanResult::Failed {
+            path: path.to_path_buf(),
+            error: error,
         };
 
-        title
+        Ok(())
     }
 
     /// ファイルを検索
+    /// * `token` - スキャントークン
     /// * `path` - ドロップされたファイルのパス
     /// * `base_dir` - ドロップされたパスの親（相対パスの基準）
     /// * `return` - ファイルのパス
     fn find_file(&mut self,
+        token: &job::ScanToken,
         path: &Path,
         base_dir: &Path,
     ) -> error::Result<()> {
+        // キャンセルされた場合は処理を中断
+        if token.is_canceled() { return Ok(()); }
+
         let metadata = path.metadata().map_err(|e| {
             error::GachoError::from_io(e, path.to_path_buf())
         })?;
 
         // ファイルの場合は、画像を新規作成
         if metadata.is_file() {
-            self.temp_path.push(path.to_path_buf());
+            let title = self.find_title(&mut path.to_path_buf());
+            self.title = self.extract_book_title(&title);
+
+            // 画像を新規作成
+            match self.image_new(path, &base_dir) {
+                Ok(()) => {},
+                Err(e) => return self.error_file(token, path, e.to_string()),
+            }
 
         // ディレクトリの場合は、ディレクトリの中のファイルを再起で探索
         } else if metadata.is_dir() {
+            let entries = match std::fs::read_dir(&path) {
+                Ok(entries) => entries,
+                Err(e) => return self.error_file(token, path, e.to_string()),
+            };
+
             // ディレクトリの中のファイルを探索
-            for entry in std::fs::read_dir(&path).map_err(|e| {
-                error::GachoError::file_error(e.to_string(), path.to_path_buf())
-            })? {
+            for entry in entries {
+                // キャンセルされた場合は処理を中断
+                if token.is_canceled() { return Ok(()); }
+
                 let entry = entry.map_err(|e| {
                     error::GachoError::file_error(e.to_string(), path.to_path_buf())
                 })?;
@@ -306,73 +281,76 @@ impl Book {
                     continue;
                 }
 
-                self.find_file(&entry.path(), base_dir)?;
+                self.find_file(token, &entry.path(), base_dir)?;
             }
         }
 
         Ok(())
     }
 
-    /// 画像を新規作成
+    /// 本構造体に入れる画像ファイル情報を新規作成
     /// * `path` - ドロップされたファイルのパス
-    /// * `base_dir` - ドロップされたパスの親（相対パスの基準）
+    /// * `relative_path` - 相対パス
     /// * `return` - 結果
-    fn image_new(&mut self, path: &Path, base_dir: &Path) -> error::Result<()> {
-        // 相対パスを取得
-        let relative_path = path.strip_prefix(base_dir)
-            .unwrap_or(&path)
-            .to_path_buf();
+    fn image_new_image(&mut self,
+        path: &Path,
+        relative_path: &PathBuf,
+    ) -> error::Result<()> {
+        // ファイルを作成
+        let image = file::Image::new(
+            path.to_path_buf(),
+            relative_path.clone(),
+            None,
+            None,
+            None,
+        )?;
 
-        // ファイルがアーカイブかどうかを判断
-        if file::is_archive(&path) {
-            let mut archive = file::Archive::new();
-            archive.unarchive(&path).map_err(|e| {
-                error::GachoError::archive_error(e.to_string())
-            })?;
+        // ファイルを追加
+        self.images.push(image);
 
-            for file in archive.files() {
-                let image_file = file::Image::new(
-                    path.to_path_buf(),
-                    file.relative_path().clone(),
-                    Some(file.file_name().clone()),
-                    Some(*file.size()),
-                    Some(file.bytes().to_vec()),
-                    Some(*file.index()),
-                )?;
+        // パスを控えておく
+        let parent = path.parent().ok_or_else(|| {
+            error::GachoError::file_error(
+                "Parent not found".to_string(),
+                path.to_path_buf()
+            )
+        })?;
+        self.path = parent.to_path_buf();
 
-                // ファイルを追加
-                self.images.push(image_file);
-            }
+        Ok(())
+    }
 
-            // アーカイブを控えておく
-            self.archive = Some(archive);
+    /// 本構造体に入れるアーカイブファイル情報を新規作成
+    /// * `path` - ドロップされたファイルのパス
+    /// * `relative_path` - 相対パス
+    /// * `return` - 結果
+    fn image_new_archive(&mut self,
+        path: &Path,
+        relative_path: &PathBuf
+    ) -> error::Result<()> {
+        let mut archive = file::Archive::new();
+        archive.unarchive(&path).map_err(|e| {
+            error::GachoError::archive_error(e.to_string())
+        })?;
 
-            // パスを控えておく
-            self.path = path.to_path_buf();
-
-        } else if file::is_image(&path) {
-            // ファイルを作成
-            let image_file = file::Image::new(
+        for file in archive.files() {
+            let image = file::Image::new(
                 path.to_path_buf(),
-                relative_path,
-                None,
-                None,
-                None,
-                None,
+                file.relative_path().clone(),
+                Some(*file.size()),
+                Some(file.bytes().to_vec()),
+                Some(*file.index()),
             )?;
 
             // ファイルを追加
-            self.images.push(image_file);
-
-            // パスを控えておく
-            let parent = path.parent().ok_or_else(|| {
-                error::GachoError::file_error(
-                    "Parent not found".to_string(),
-                    path.to_path_buf()
-                )
-            })?;
-            self.path = parent.to_path_buf();
+            self.images.push(image);
         }
+
+        // アーカイブを控えておく
+        self.archive = Some(archive);
+
+        // パスを控えておく
+        self.path = path.to_path_buf();
 
         Ok(())
     }

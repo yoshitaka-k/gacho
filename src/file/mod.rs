@@ -1,9 +1,9 @@
-pub mod extension;
-pub mod open_files;
-pub mod book;
-pub mod image;
-pub mod archive;
-pub mod library;
+mod extension;
+mod open_files;
+mod book;
+mod image;
+mod archive;
+mod library;
 
 pub(crate) use extension::Extension;
 pub(crate) use open_files::OpenFiles;
@@ -11,11 +11,12 @@ pub(crate) use book::Book;
 pub(crate) use image::Image;
 pub(crate) use archive::Archive;
 pub(crate) use library::Library;
+pub(crate) use library::LibraryEntry;
 
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
-use regex::Regex;
 use std::iter::Peekable;
+use regex::Regex;
 
 /// 同人形式: (カテゴリ)[著者]タイトル(ジャンル)[備考]
 /// 例:
@@ -36,6 +37,13 @@ pub(crate) static RE_DOJIN_NAME_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
 pub(crate) static RE_BOOK_NAME_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(?:\((?P<category>[^)]+)\)\s*)?\[(?P<author>[^\]]+)\]\s*(?P<title>.+)\s*$").unwrap()
 });
+
+/// ファイル名を取得
+/// * `path` - ファイルのパス
+/// * `return` - ファイル名
+pub(crate) fn file_name(path: &Path) -> std::borrow::Cow<'_, str> {
+    path.file_name().map(|f| f.to_string_lossy()).unwrap_or_default()
+}
 
 /// ファイルが画像かどうかを判断
 /// * `path` - ファイルのパス

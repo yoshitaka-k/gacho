@@ -20,28 +20,28 @@ pub(crate) fn handle(
         event::EventAction::FilesOpen => {
             let result = open::file(
                 lang::current().file_dialog.archive,
-                &mut state.files,
                 book_model,
+                &mut job.file_scan_job,
                 *state.config.open_last_page(),
             )?;
-            action_result(result)
+            open_result(result)
         }
         // フォルダダイアログを開くイベント
         event::EventAction::FolderOpen => {
             let result = open::folder(
                 lang::current().file_dialog.archive,
-                &mut state.files,
                 book_model,
+                &mut job.file_scan_job,
                 *state.config.open_last_page(),
             )?;
-            action_result(result)
+            open_result(result)
         }
         // ドラッグ&ドロップされたファイルを処理
         event::EventAction::DropOpen(files) => {
             let result = open::drop(
                 files,
-                &mut state.files,
                 book_model,
+                &mut job.file_scan_job,
                 *state.config.open_last_page(),
             )?;
 
@@ -51,12 +51,15 @@ pub(crate) fn handle(
                 egui::ViewportCommand::Focus,
             );
 
-            action_result(result)
+            open_result(result)
         }
         // 閉じるボタンイベント
         event::EventAction::Close => {
             // 開いている本を閉じる
-            state.files.clear();
+            button::book_close(
+                &mut state.files,
+                &mut job.file_scan_job,
+            );
             Ok(event::ActionResult::None)
         }
         // 設定ウィンドウを開くイベント
@@ -71,29 +74,41 @@ pub(crate) fn handle(
         }
         // 左矢印ボタンイベント
         event::EventAction::Left => {
-            if let Err(e) = state.files.left_page(&state.config) {
-                state.error_token.show(e);
+            match state.files.left_page(&state.config) {
+                Ok((_, prev_library)) => {
+                    library_result(state, job, prev_library);
+                }
+                Err(e) => state.error_token.show(e)
             }
             Ok(event::ActionResult::SaveLastPage)
         }
         // 右矢印ボタンイベント
         event::EventAction::Right => {
-            if let Err(e) = state.files.right_page(&state.config) {
-                state.error_token.show(e);
+            match state.files.right_page(&state.config) {
+                Ok((_, next_library)) => {
+                    library_result(state, job, next_library);
+                }
+                Err(e) => state.error_token.show(e)
             }
             Ok(event::ActionResult::SaveLastPage)
         }
         // 左端ボタンイベント
         event::EventAction::Leftmost => {
-            if let Err(e) = state.files.leftmost_page(&state.config) {
-                state.error_token.show(e);
+            match state.files.leftmost_page(&state.config) {
+                Ok((_, prev_library)) => {
+                    library_result(state, job, prev_library);
+                }
+                Err(e) => state.error_token.show(e)
             }
             Ok(event::ActionResult::SaveLastPage)
         }
         // 右端ボタンイベント
         event::EventAction::Rightmost => {
-            if let Err(e) = state.files.rightmost_page(&state.config) {
-                state.error_token.show(e);
+            match state.files.rightmost_page(&state.config) {
+                Ok((_, next_library)) => {
+                    library_result(state, job, next_library);
+                }
+                Err(e) => state.error_token.show(e)
             }
             Ok(event::ActionResult::SaveLastPage)
         }
@@ -113,10 +128,25 @@ pub(crate) fn handle(
 /// アクション結果を返す
 /// * `result` - ファイルを開けたかどうか
 /// * `return` - アクション結果
-fn action_result(result: bool) -> error::Result<event::ActionResult> {
+fn open_result(result: bool) -> error::Result<event::ActionResult> {
     if result {
         Ok(event::ActionResult::OpenFileSuccess)
     } else {
         Ok(event::ActionResult::None)
+    }
+}
+
+/// ライブラリを読み込むかどうかを処理
+/// * `state` - 状態
+/// * `job` - ジョブ
+/// * `result` - ライブラリを読み込んだかどうか
+fn library_result(
+    state: &mut state::State,
+    job: &mut state::Job,
+    result: bool,
+) {
+    if result {
+        let library = state.files.current_library().unwrap();
+        job.book_scan_job.run(library.path().to_path_buf());
     }
 }

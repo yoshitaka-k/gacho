@@ -10,6 +10,7 @@ mod model;
 mod update;
 mod lang;
 mod render;
+mod job;
 
 pub use config::Config;
 pub use render::Render;

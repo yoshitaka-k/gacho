@@ -1,4 +1,4 @@
-use crate::{state};
+use crate::{state, file, job};
 
 /// 設定ダイアログを開く
 /// * `setting_token` - 設定ダイアログを開くためのトークン
@@ -15,4 +15,18 @@ pub(crate) fn setting_open(
 
     // 設定ダイアログを開く
     setting_token.open = true;
+}
+
+/// 本を閉じる
+/// * `files` - 開いている本
+/// * `file_scan_job` - ファイルのスキャンジョブ
+pub(crate) fn book_close(
+    files: &mut file::OpenFiles,
+    file_scan_job: &mut job::FileScanJob,
+) {
+    // ジョブを停止
+    file_scan_job.stop_running();
+
+    // 開いている本を閉じる
+    files.clear();
 }

@@ -370,15 +370,15 @@ impl OpenFiles {
         result: job::BookScanResult
     ) {
         match result {
-            job::BookScanResult::Found { book } => {
+            job::BookScanResult::Found { book, page } => {
                 self.book = book;
+                self.page = page;
                 self.build_spreads(*config.cover_layout(), *config.page_layout());
             }
             job::BookScanResult::Failed { path, error } => {
                 log::error!("Failed: {} {}", path.display(), error);
             }
         }
-
     }
 }
 
@@ -412,6 +412,14 @@ impl OpenFiles {
         index < self.library.len().saturating_sub(1)
     }
 
+    /// 現在のボリュームが有効かどうか
+    /// * `return` - 結果
+    fn is_current_volume_valid(&self) -> bool {
+        let Some(index) = self.volume else { return false; };
+        let Some(_entry) = self.library.get(index) else { return false; };
+        true
+    }
+
     /// 次のページを取得
     /// * `config` - 設定
     /// * `return` - 次のページ、次のライブラリを読み込んだかどうか
@@ -420,7 +428,7 @@ impl OpenFiles {
     ) -> error::Result<(Option<usize>, bool)> {
         if self.is_last_page() {
             // 次のライブラリを読み込む
-            if self.read_next_library(*config.open_last_page())? {
+            if self.move_next_library() {
                 // ページリストを再構築
                 self.build_spreads(*config.cover_layout(), *config.page_layout());
 
@@ -443,7 +451,7 @@ impl OpenFiles {
     ) -> error::Result<(Option<usize>, bool)> {
         if self.is_first_page() {
             // 前のライブラリを読み込む
-            if self.read_prev_library(*config.open_last_page())? {
+            if self.move_prev_library() {
                 // ページリストを再構築
                 self.build_spreads(*config.cover_layout(), *config.page_layout());
 
@@ -466,7 +474,7 @@ impl OpenFiles {
     ) -> error::Result<(Option<usize>, bool)> {
         if self.is_last_page() {
             // 次のライブラリを読み込む
-            if self.read_next_library(*config.open_last_page())? {
+            if self.move_next_library() {
                 // ページリストを再構築
                 self.build_spreads(*config.cover_layout(), *config.page_layout());
             }
@@ -486,7 +494,7 @@ impl OpenFiles {
     ) -> error::Result<(Option<usize>, bool)> {
         if self.is_first_page() {
             // 前のライブラリを読み込む
-            if self.read_prev_library(*config.open_last_page())? {
+            if self.move_prev_library() {
                 // ページリストを再構築
                 self.build_spreads(*config.cover_layout(), *config.page_layout());
 
@@ -521,72 +529,46 @@ impl OpenFiles {
         }
     }
 
-    /// 次のライブラリを読み込む
-    /// * `open_last_page` - 最後に読んだページを開くかどうか
-    /// * `return` - 次のライブラリを読み込めたかどうか
-    fn read_next_library(&mut self, open_last_page: bool) -> error::Result<bool> {
-        if self.library.len() == 0 { return Ok(false); }
-        let Some(index) = self.volume  else { return Ok(false); };
+    /// Library の volume を進める
+    /// * `return` - volume を進められたかどうか
+    fn move_next_library(&mut self) -> bool {
+        if self.library.len() == 0 { return false; }
+        let Some(index) = self.volume  else { return false; };
 
-        if index == self.library.len() - 1 { return Ok(false); }
+        if index == self.library.len() - 1 { return false; }
 
         // ボリュームを増やす
         self.volume_add();
 
-        // 本を読み込む
-        match self.read_book_from_library(open_last_page) {
-            Ok(true) => Ok(true),
-            Ok(false) => {
-                // 本を読み込めなかった場合はボリュームを減らす
-                self.volume_subtract();
-                Ok(false)
-            }
-            Err(e) => {
-                // 本を読み込めなかった場合はボリュームを減らす
-                self.volume_subtract();
-                Err(e)
-            }
+        // 本が有効かどうか
+        if self.is_current_volume_valid() {
+            return true;
+        } else {
+            // 本が有効でない場合はボリュームを減らす
+            self.volume_subtract();
+            return false;
         }
     }
 
-    /// 前のライブラリを読み込む
-    /// * `open_last_page` - 最後に読んだページを開くかどうか
-    /// * `return` - 結果
-    fn read_prev_library(&mut self, open_last_page: bool) -> error::Result<bool> {
-        if self.library.len() == 0 { return Ok(false); }
-        let Some(index) = self.volume  else { return Ok(false); };
+    /// Library の volume を戻す
+    /// * `return` - volume を戻すことができたかどうか
+    fn move_prev_library(&mut self) -> bool {
+        if self.library.len() == 0 { return false; }
+        let Some(index) = self.volume  else { return false; };
 
-        if index == 0 { return Ok(false); }
+        if index == 0 { return false; }
 
         // ボリュームを減らす
         self.volume_subtract();
 
-        // 本を読み込む
-        match self.read_book_from_library(open_last_page) {
-            Ok(true) => Ok(true),
-            Ok(false) => {
-                // 本を読み込めなかった場合はボリュームを増やす
-                self.volume_add();
-                Ok(false)
-            }
-            Err(e) => {
-                // 本を読み込めなかった場合はボリュームを増やす
-                self.volume_add();
-                Err(e)
-            }
+        // 本が有効かどうか
+        if self.is_current_volume_valid() {
+            return true;
+        } else {
+            // 本が有効でない場合はボリュームを増やす
+            self.volume_add();
+            return false;
         }
-    }
-
-    /// ライブラリから本を読み込む
-    /// * `open_last_page` - 最後に読んだページを開くかどうか
-    /// * `return` - 結果
-    fn read_book_from_library(&mut self, open_last_page: bool) -> error::Result<bool> {
-        let Some(index) = self.volume else { return Ok(false); };
-        let Some(entry) = self.library.get(index) else { return Ok(false); };
-        let path = entry.path().clone();
-        let last_page = entry.last_page();
-
-        Ok(true)
     }
 
     /// 次のファイルを取得

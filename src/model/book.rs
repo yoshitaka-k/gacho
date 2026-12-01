@@ -24,7 +24,7 @@ impl Book {
         path: &Path,
         page: usize
     ) -> error::Result<bool> {
-        let id = self.get_id(path)?;
+        let id = self.get_id_by_path(path)?;
         if id.is_none() {
             self.insert_page(path, page)
         } else {
@@ -36,6 +36,18 @@ impl Book {
     /// * `return`: 本のパスと最後に読んだページ
     pub fn get_all(&self) -> error::Result<Vec<(PathBuf, usize)>> {
         self.get_books()
+    }
+
+    /// 本を取得
+    /// * `path`: 本のパス
+    /// * `return`: 最後に読んだページ
+    pub fn get_page_by_path(&self, path: &Path) -> error::Result<Option<usize>> {
+        let books_last_page = self.get_all()?;
+        let last_page = books_last_page.iter().find(|(p, _)| p == &path).map(|(_, p)| p).copied();
+
+        if last_page.is_none() { return Ok(None); }
+
+        Ok(Some(last_page.unwrap()))
     }
 }
 
@@ -66,7 +78,7 @@ impl Book {
     /// 最後に読んだページを取得
     /// * `path`: 本のパス
     /// * `return`: 本ID
-    fn get_id(&self, path: &Path) -> error::Result<Option<usize>> {
+    fn get_id_by_path(&self, path: &Path) -> error::Result<Option<usize>> {
         let mut stmt = self.conn
             .prepare("SELECT `id` FROM `books` WHERE `path` = ?")
             .map_err(|e| error::GachoError::database_error(e.to_string()))?;

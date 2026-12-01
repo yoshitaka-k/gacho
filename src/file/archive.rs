@@ -17,9 +17,6 @@ pub(crate) struct ArchiveFile {
     /// ファイルのインデックス
     index: usize,
 
-    /// ファイルのファイル名
-    file_name: String,
-
     /// ファイルの相対パス
     relative_path: PathBuf,
 
@@ -32,7 +29,7 @@ pub(crate) struct ArchiveFile {
     bytes: Vec<u8>,
 }
 
-#[derive(Getters, Setters)]
+#[derive(Clone, Getters, Setters)]
 #[getset(get = "pub")]
 pub(crate) struct Archive {
     /// アーカイブ
@@ -87,13 +84,6 @@ impl Archive {
             // ファイルが画像でない場合はスキップする
             if !file::is_image(&path.to_path_buf()) { continue; }
 
-            // zipファイル内のファイル名を取得する
-            let file_name = path.file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_else(|| {
-                    relative_path.to_string_lossy().into_owned()
-                });
-
             // アーカイブ内のファイルのヘッダーの HEADER_BYTES 数を取得する
             let mut header = Vec::new();
             (&mut file).take(HEADER_BYTES).read_to_end(&mut header)?;
@@ -109,7 +99,6 @@ impl Archive {
 
             self.files.push(ArchiveFile {
                 index: i,
-                file_name,
                 relative_path,
                 size,
                 bytes: Vec::new(),

@@ -17,10 +17,6 @@ pub(crate) struct LibraryEntry {
     #[getset(get = "pub")]
     path: PathBuf,
 
-    /// ファイルの名前
-    #[allow(unused)]
-    file_name: String,
-
     /// 最後に読んだページ
     #[getset(set = "pub", get = "pub")]
     last_page: Option<usize>,
@@ -30,13 +26,14 @@ pub(crate) struct LibraryEntry {
 impl LibraryEntry {
     /// 新しいライブラリのエントリを作成
     /// * `path` - ファイルのパス
-    /// * `file_name` - ファイルの名前
     /// * `return` - ライブラリのエントリ
-    pub fn new(path: PathBuf, file_name: String, last_page: Option<usize>) -> Self {
+    pub fn new(
+        path: PathBuf,
+        last_page: Option<usize>
+    ) -> Self {
         Self {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             path,
-            file_name,
             last_page,
         }
     }
@@ -106,8 +103,8 @@ impl Library {
             let index = self.get_index_by_path(&base_dir);
             if index.is_some() { return Ok(()); }
 
-            let file_name = self.get_file_name(&base_dir);
-            self.entries.push(LibraryEntry::new(base_dir.clone(), file_name, None));
+            // ライブラリに追加
+            self.entries.push(LibraryEntry::new(base_dir.clone(), None));
 
             // ファイルをソート
             self.sort();
@@ -177,15 +174,12 @@ impl Library {
                 // アーカイブ以外の場合はスキップ
                 if !file::is_archive(&entry.path()) { continue; }
 
-                // ファイルの名前を取得
-                let file_name = self.get_file_name(&entry.path());
-
                 // 最後に読んだページを取得
                 let last_page = books_last_page.iter().find(|(p, _)| p == &entry.path()).map(|(_, p)| p).copied();
 
                 // ライブラリに追加
                 self.entries.push(
-                    LibraryEntry::new(entry.path().clone(), file_name, last_page)
+                    LibraryEntry::new(entry.path().clone(), last_page)
                 );
             }
 
@@ -202,33 +196,23 @@ impl Library {
                 // アーカイブ以外の場合はスキップ
                 if !file::is_archive(&entry.path()) { continue; }
 
-                // ファイルの名前を取得
-                let file_name = self.get_file_name(&entry.path());
-
                 // 最後に読んだページを取得
                 let last_page = books_last_page.iter().find(|(p, _)| p == &entry.path()).map(|(_, p)| p).copied();
 
                 // ライブラリに追加
                 self.entries.push(
-                    LibraryEntry::new(entry.path().clone(), file_name, last_page)
+                    LibraryEntry::new(entry.path().clone(), last_page)
                 );
             }
 
             // ディレクトリで何も追加されていない場合は、ディレクトリのパスをライブラリに追加
             if self.entries.is_empty() {
                 self.entries.push(
-                    LibraryEntry::new(path.to_path_buf(), self.get_file_name(path), None)
+                    LibraryEntry::new(path.to_path_buf(), None)
                 );
             }
         }
 
         Ok(())
-    }
-
-    /// ファイルの名前を取得
-    /// * `path` - ファイルのパス
-    /// * `return` - ファイルの名前
-    fn get_file_name(&self, path: &Path) -> String {
-        file::file_name(path).to_string()
     }
 }

@@ -76,7 +76,9 @@ pub(crate) fn handle(
         event::EventAction::Left => {
             match state.files.left_page(&state.config) {
                 Ok((_, prev_library)) => {
-                    library_result(state, job, prev_library);
+                    if let Err(e) = book_move_result(state, job, book_model, prev_library) {
+                        state.error_token.show(e);
+                    }
                 }
                 Err(e) => state.error_token.show(e)
             }
@@ -86,7 +88,9 @@ pub(crate) fn handle(
         event::EventAction::Right => {
             match state.files.right_page(&state.config) {
                 Ok((_, next_library)) => {
-                    library_result(state, job, next_library);
+                    if let Err(e) = book_move_result(state, job, book_model, next_library) {
+                        state.error_token.show(e);
+                    }
                 }
                 Err(e) => state.error_token.show(e)
             }
@@ -96,7 +100,9 @@ pub(crate) fn handle(
         event::EventAction::Leftmost => {
             match state.files.leftmost_page(&state.config) {
                 Ok((_, prev_library)) => {
-                    library_result(state, job, prev_library);
+                    if let Err(e) = book_move_result(state, job, book_model, prev_library) {
+                        state.error_token.show(e);
+                    }
                 }
                 Err(e) => state.error_token.show(e)
             }
@@ -106,7 +112,9 @@ pub(crate) fn handle(
         event::EventAction::Rightmost => {
             match state.files.rightmost_page(&state.config) {
                 Ok((_, next_library)) => {
-                    library_result(state, job, next_library);
+                    if let Err(e) = book_move_result(state, job, book_model, next_library) {
+                        state.error_token.show(e);
+                    }
                 }
                 Err(e) => state.error_token.show(e)
             }
@@ -136,17 +144,30 @@ fn open_result(result: bool) -> error::Result<event::ActionResult> {
     }
 }
 
-/// ライブラリを読み込むかどうかを処理
+/// 本を移動するかどうかを処理
 /// * `state` - 状態
 /// * `job` - ジョブ
-/// * `result` - ライブラリを読み込んだかどうか
-fn library_result(
+/// * `result` - 前後の本を読み込むかどうか
+fn book_move_result(
     state: &mut state::State,
     job: &mut state::Job,
-    result: bool,
-) {
-    if result {
-        let library = state.files.current_library().unwrap();
-        job.book_scan_job.run(library.path().to_path_buf());
-    }
+    book_model: &mut model::Book,
+    is_move: bool,
+) -> error::Result<bool> {
+    if !is_move { return Ok(false); }
+
+    // 現在の本を取得
+    let library = state.files.current_library().unwrap();
+
+    // 最後に読んだページを取得
+    let last_page = if *state.config.open_last_page() {
+        book_model.get_page_by_path(&library.path())?
+    } else {
+        None
+    };
+
+    // ジョブを実行
+    job.book_scan_job.run(library.path().to_path_buf(), last_page);
+
+    Ok(true)
 }

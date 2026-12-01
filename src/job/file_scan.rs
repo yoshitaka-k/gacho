@@ -71,32 +71,50 @@ impl ScanJob {
 
             // ライブラリを作成
             let mut library = file::Library::new();
-            let mut volume: Option<usize> = None;
-
             // 本を作成
             let mut book = file::Book::new();
-            let mut page: Option<usize> = None;
 
-            let result = catch_unwind(AssertUnwindSafe(|| {
+            let library_result = catch_unwind(AssertUnwindSafe(|| {
                 // ライブラリを作成
                 library.build_entries(path.clone(), &books_last_page)
             }));
 
             // 本を作成
-            book.build_entries(&token, path.clone(), &base_dir);
+            let _ = book.build_entries(&token, path.clone(), &base_dir);
 
             // ファイル名からインデックスを取得
             let file_name = file::file_name(&path);
-            volume = library.get_index_by_path(&path);
-            page = book.get_index_by_filename(&file_name.to_string());
+            let volume = library.get_index_by_path(book.path());
+
+            // ファイルが画像かどうかを判断
+            let page = if file::is_image(&path) {
+                book.get_index_by_filename(&file_name.to_string())
+            } else {
+                books_last_page.iter().find(|(p, _)| p == book.path()).map(|(_, p)| p).copied()
+            };
+
+            // ジョブ結果を作成
+            let result = if let Err(_) = library_result {
+                job::FileScanResult::Failed {
+                    path,
+                    error: "build library failed.".to_string(),
+                }
+            } else if book.is_empty() {
+                job::FileScanResult::Failed {
+                    path,
+                    error: "book is empty".to_string(),
+                }
+            } else {
+                job::FileScanResult::Found {
+                    library,
+                    volume,
+                    book,
+                    page,
+                }
+            };
 
             // ジョブ結果を送信
-            let _ = result_tx.send((token.generation, job::FileScanResult::Found {
-                library,
-                volume,
-                book,
-                page,
-            }));
+            let _ = result_tx.send((token.generation, result));
 
             // ジョブ実行中のカウントを減らす
             running_count.fetch_sub(1, Ordering::Relaxed);

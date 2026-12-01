@@ -46,6 +46,7 @@ impl ScanJob {
     /// * `path` - ファイルパス
     pub fn run(&self,
         path: PathBuf,
+        last_page: Option<usize>
     ) {
         // スキャントークンを作成
         let token: job::ScanToken = job::ScanToken {
@@ -70,12 +71,22 @@ impl ScanJob {
             let mut book = file::Book::new();
 
             // 本を作成
-            book.build_entries(&token, path.clone(), &base_dir);
+            let _ = book.build_entries(&token, path.clone(), &base_dir);
+
+            let result = if book.is_empty() {
+                job::BookScanResult::Failed {
+                    path,
+                    error: "book is empty".to_string(),
+                }
+            } else {
+                job::BookScanResult::Found {
+                    book,
+                    page: last_page,
+                }
+            };
 
             // ジョブ結果を送信
-            let _ = result_tx.send((token.generation, job::BookScanResult::Found {
-                book,
-            }));
+            let _ = result_tx.send((token.generation, result));
 
             // ジョブ実行中のカウントを減らす
             running_count.fetch_sub(1, Ordering::Relaxed);

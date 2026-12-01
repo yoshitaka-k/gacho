@@ -26,6 +26,6 @@ pub(crate) enum FileScanResult {
 /// * `Found` - 本インスタンスと、開くページインデックス
 /// * `Failed` - 本が見つからなかった
 pub(crate) enum BookScanResult {
-    Found { book: file::Book },
+    Found { book: file::Book, page: Option<usize> },
     Failed { path: PathBuf, error: String },
 }

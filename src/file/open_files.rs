@@ -269,10 +269,10 @@ impl OpenFiles {
     ) -> error::Result<(Option<usize>, bool)> {
         let (page, library) = match config.read_from() {
             config::ReadFrom::RightToLeft => {
-                 self.next_page(config)
+                 self.next_page()
             }
             config::ReadFrom::LeftToRight => {
-                self.prev_page(config)
+                self.prev_page()
             }
         }?;
 
@@ -290,10 +290,10 @@ impl OpenFiles {
     ) -> error::Result<(Option<usize>, bool)> {
         let (page, library) = match config.read_from() {
             config::ReadFrom::RightToLeft => {
-                self.prev_page(config)
+                self.prev_page()
             }
             config::ReadFrom::LeftToRight => {
-                self.next_page(config)
+                self.next_page()
             }
         }?;
 
@@ -311,10 +311,10 @@ impl OpenFiles {
     ) -> error::Result<(Option<usize>, bool)> {
         let (page, library) = match config.read_from() {
             config::ReadFrom::RightToLeft => {
-                self.last_page(config)
+                self.last_page()
             }
             config::ReadFrom::LeftToRight => {
-                self.first_page(config)
+                self.first_page()
             }
         }?;
 
@@ -327,14 +327,15 @@ impl OpenFiles {
     ///
     /// * `config` - 設定
     /// * `return` - 右端のページへのインデックス、前後のライブラリを読み込んだかどうか
-    pub fn rightmost_page(&mut self, config: &config::Config
+    pub fn rightmost_page(&mut self,
+        config: &config::Config
     ) -> error::Result<(Option<usize>, bool)> {
         let (page, library) = match config.read_from() {
             config::ReadFrom::RightToLeft => {
-                self.first_page(config)
+                self.first_page()
             }
             config::ReadFrom::LeftToRight => {
-                self.last_page(config)
+                self.last_page()
             }
         }?;
 
@@ -421,17 +422,11 @@ impl OpenFiles {
     }
 
     /// 次のページを取得
-    /// * `config` - 設定
     /// * `return` - 次のページ、次のライブラリを読み込んだかどうか
-    fn next_page(&mut self,
-        config: &config::Config
-    ) -> error::Result<(Option<usize>, bool)> {
+    fn next_page(&mut self) -> error::Result<(Option<usize>, bool)> {
         if self.is_last_page() {
             // 次のライブラリを読み込む
             if self.move_next_library() {
-                // ページリストを再構築
-                self.build_spreads(*config.cover_layout(), *config.page_layout());
-
                 return Ok((self.page, true));
             }
         } else {
@@ -444,17 +439,11 @@ impl OpenFiles {
     }
 
     /// 前のページを取得
-    /// * `config` - 設定
     /// * `return` - 前のページ、前のライブラリを読み込んだかどうか
-    fn prev_page(&mut self,
-        config: &config::Config
-    ) -> error::Result<(Option<usize>, bool)> {
+    fn prev_page(&mut self) -> error::Result<(Option<usize>, bool)> {
         if self.is_first_page() {
             // 前のライブラリを読み込む
             if self.move_prev_library() {
-                // ページリストを再構築
-                self.build_spreads(*config.cover_layout(), *config.page_layout());
-
                 return Ok((self.page, true));
             }
         } else {
@@ -467,16 +456,12 @@ impl OpenFiles {
     }
 
     /// 最後のページを取得
-    /// * `config` - 設定
     /// * `return` - 最後のページ、次のライブラリを読み込んだかどうか
-    fn last_page(&mut self,
-        config: &config::Config
-    ) -> error::Result<(Option<usize>, bool)> {
+    fn last_page(&mut self) -> error::Result<(Option<usize>, bool)> {
         if self.is_last_page() {
             // 次のライブラリを読み込む
             if self.move_next_library() {
-                // ページリストを再構築
-                self.build_spreads(*config.cover_layout(), *config.page_layout());
+                return Ok((self.page, true));
             }
         } else {
             self.current_spread = Some(self.spreads.len() - 1);
@@ -487,17 +472,11 @@ impl OpenFiles {
     }
 
     /// 最初のページを取得
-    /// * `config` - 設定
     /// * `return` - 最初のページ
-    fn first_page(&mut self,
-        config: &config::Config
-    ) -> error::Result<(Option<usize>, bool)> {
+    fn first_page(&mut self) -> error::Result<(Option<usize>, bool)> {
         if self.is_first_page() {
             // 前のライブラリを読み込む
             if self.move_prev_library() {
-                // ページリストを再構築
-                self.build_spreads(*config.cover_layout(), *config.page_layout());
-
                 return Ok((self.page, true));
             }
         } else {
@@ -519,13 +498,6 @@ impl OpenFiles {
                 Spread::Single { index } => *index,
                 Spread::Pair { right, .. } => *right,
             });
-
-            // 最後に読んだページをライブラリに保存
-            if let Some(index) = self.volume {
-                let Some(entry) = self.library.get_mut(index) else { return; };
-                let page = self.page.unwrap_or(DEFAULT_PAGE);
-                entry.set_last_page(Some(page));
-            }
         }
     }
 

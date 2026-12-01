@@ -76,7 +76,7 @@ impl ScanJob {
 
             let library_result = catch_unwind(AssertUnwindSafe(|| {
                 // ライブラリを作成
-                library.build_entries(path.clone(), &books_last_page)
+                library.build_entries(path.clone())
             }));
 
             // 本を作成

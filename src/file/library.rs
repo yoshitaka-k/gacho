@@ -16,10 +16,6 @@ pub(crate) struct LibraryEntry {
     /// ファイルのパス
     #[getset(get = "pub")]
     path: PathBuf,
-
-    /// 最後に読んだページ
-    #[getset(set = "pub", get = "pub")]
-    last_page: Option<usize>,
 }
 
 /// public methods
@@ -27,14 +23,10 @@ impl LibraryEntry {
     /// 新しいライブラリのエントリを作成
     /// * `path` - ファイルのパス
     /// * `return` - ライブラリのエントリ
-    pub fn new(
-        path: PathBuf,
-        last_page: Option<usize>
-    ) -> Self {
+    pub fn new(path: PathBuf) -> Self {
         Self {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             path,
-            last_page,
         }
     }
 }
@@ -69,13 +61,6 @@ impl Library {
         self.entries.get(index)
     }
 
-    /// インデックスでエントリを取得
-    /// * `index` - インデックス
-    /// * `return` - エントリ
-    pub fn get_mut(&mut self, index: usize) -> Option<&mut LibraryEntry> {
-        self.entries.get_mut(index)
-    }
-
     /// パスで index を取得
     /// * `path` - パス
     /// * `return` - index
@@ -88,10 +73,8 @@ impl Library {
 
     /// ライブラリにエントリを追加
     /// * `path` - ファイルのパス
-    /// * `books_last_page` - 本のリスト
     pub fn build_entries(&mut self,
         path: PathBuf,
-        books_last_page: &Vec<(PathBuf, usize)>
     ) -> error::Result<()> {
         // ベースディレクトリを取得
         let base_dir = path.parent().unwrap_or(&path).to_path_buf();
@@ -104,7 +87,7 @@ impl Library {
             if index.is_some() { return Ok(()); }
 
             // ライブラリに追加
-            self.entries.push(LibraryEntry::new(base_dir.clone(), None));
+            self.entries.push(LibraryEntry::new(base_dir.clone()));
 
             // ファイルをソート
             self.sort();
@@ -117,7 +100,7 @@ impl Library {
         if index.is_some() { return Ok(()); }
 
         // ファイルを探索
-        self.find_file(&path, &base_dir, books_last_page)?;
+        self.find_file(&path, &base_dir)?;
 
         // ファイルをソート
         self.sort();
@@ -149,12 +132,10 @@ impl Library {
     /// ファイルを探索
     /// * `path` - ファイルのパス
     /// * `base_dir` - ベースディレクトリのパス
-    /// * `books_last_page` - 本のリスト
     /// * `return` - 結果
     fn find_file(&mut self,
         path: &Path,
         base_dir: &Path,
-        books_last_page: &Vec<(PathBuf, usize)>
     ) -> error::Result<()> {
         // メタデータを取得
         let metadata = path.metadata().map_err(|e| {
@@ -174,12 +155,9 @@ impl Library {
                 // アーカイブ以外の場合はスキップ
                 if !file::is_archive(&entry.path()) { continue; }
 
-                // 最後に読んだページを取得
-                let last_page = books_last_page.iter().find(|(p, _)| p == &entry.path()).map(|(_, p)| p).copied();
-
                 // ライブラリに追加
                 self.entries.push(
-                    LibraryEntry::new(entry.path().clone(), last_page)
+                    LibraryEntry::new(entry.path().clone())
                 );
             }
 
@@ -196,19 +174,16 @@ impl Library {
                 // アーカイブ以外の場合はスキップ
                 if !file::is_archive(&entry.path()) { continue; }
 
-                // 最後に読んだページを取得
-                let last_page = books_last_page.iter().find(|(p, _)| p == &entry.path()).map(|(_, p)| p).copied();
-
                 // ライブラリに追加
                 self.entries.push(
-                    LibraryEntry::new(entry.path().clone(), last_page)
+                    LibraryEntry::new(entry.path().clone())
                 );
             }
 
             // ディレクトリで何も追加されていない場合は、ディレクトリのパスをライブラリに追加
             if self.entries.is_empty() {
                 self.entries.push(
-                    LibraryEntry::new(path.to_path_buf(), None)
+                    LibraryEntry::new(path.to_path_buf())
                 );
             }
         }

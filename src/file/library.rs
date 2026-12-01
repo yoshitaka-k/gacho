@@ -1,39 +1,9 @@
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use getset::{Getters, Setters};
 use crate::{error, file};
-
-/// Image の一意な ID を発行するカウンタ
-static NEXT_ID: AtomicU64 = AtomicU64::new(1);
-
-/// ライブラリのエントリ
-#[derive(Clone, Getters, Setters)]
-pub(crate) struct LibraryEntry {
-    /// ファイルの一意な ID
-    #[allow(unused)]
-    id: u64,
-
-    /// ファイルのパス
-    #[getset(get = "pub")]
-    path: PathBuf,
-}
-
-/// public methods
-impl LibraryEntry {
-    /// 新しいライブラリのエントリを作成
-    /// * `path` - ファイルのパス
-    /// * `return` - ライブラリのエントリ
-    pub fn new(path: PathBuf) -> Self {
-        Self {
-            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
-            path,
-        }
-    }
-}
 
 /// ライブラリの構造体
 pub struct Library {
-    entries: Vec<LibraryEntry>,
+    entries: Vec<PathBuf>,
 }
 
 impl Library {
@@ -57,7 +27,7 @@ impl Library {
     /// インデックスでエントリを取得
     /// * `index` - インデックス
     /// * `return` - エントリ
-    pub fn get(&self, index: usize) -> Option<&LibraryEntry> {
+    pub fn get(&self, index: usize) -> Option<&PathBuf> {
         self.entries.get(index)
     }
 
@@ -67,7 +37,7 @@ impl Library {
     pub fn get_index_by_path(&self, path: &Path) -> Option<usize> {
         // パスが一致するindexを取得
         self.entries.iter().position(|entry| {
-            entry.path.as_path() == path
+            entry == path
         })
     }
 
@@ -87,7 +57,7 @@ impl Library {
             if index.is_some() { return Ok(()); }
 
             // ライブラリに追加
-            self.entries.push(LibraryEntry::new(base_dir.clone()));
+            self.entries.push(base_dir.clone());
 
             // ファイルをソート
             self.sort();
@@ -114,15 +84,15 @@ impl Library {
     /// ファイルをソート
     fn sort(&mut self) {
         let mut temp_paths = Vec::new();
-        for entry in &self.entries {
-            temp_paths.push(entry.path.clone());
+        for path in &self.entries {
+            temp_paths.push(path.clone());
         }
 
         let sorted_paths = file::sort_path(&temp_paths);
 
-        let mut sorted_entries: Vec<LibraryEntry> = Vec::new();
+        let mut sorted_entries: Vec<PathBuf> = Vec::new();
         for path in &sorted_paths {
-            let entry = self.entries.iter().find(|e| *e.path() == *path).unwrap();
+            let entry = self.entries.iter().find(|p| *p == path).unwrap();
             sorted_entries.push(entry.clone());
         }
 
@@ -156,9 +126,7 @@ impl Library {
                 if !file::is_archive(&entry.path()) { continue; }
 
                 // ライブラリに追加
-                self.entries.push(
-                    LibraryEntry::new(entry.path().clone())
-                );
+                self.entries.push(entry.path().clone());
             }
 
         // ディレクトリの場合は、ディレクトリの中のファイルを探索してライブラリに追加
@@ -175,16 +143,12 @@ impl Library {
                 if !file::is_archive(&entry.path()) { continue; }
 
                 // ライブラリに追加
-                self.entries.push(
-                    LibraryEntry::new(entry.path().clone())
-                );
+                self.entries.push(entry.path().clone());
             }
 
             // ディレクトリで何も追加されていない場合は、ディレクトリのパスをライブラリに追加
             if self.entries.is_empty() {
-                self.entries.push(
-                    LibraryEntry::new(path.to_path_buf())
-                );
+                self.entries.push(path.to_path_buf());
             }
         }
 

@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use getset::{Getters, MutGetters, Setters};
 
 use crate::{config, file, error, job};
@@ -140,7 +140,7 @@ impl OpenFiles {
 
     /// 現在の本を取得
     /// * `return` - 現在の本
-    pub fn current_library(&self) -> Option<&file::LibraryEntry> {
+    pub fn current_library_path(&self) -> Option<&PathBuf> {
         let Some(index) = self.volume else { return None; };
         self.library.get(index)
     }

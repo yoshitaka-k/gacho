@@ -11,7 +11,6 @@ pub(crate) use book::Book;
 pub(crate) use image::Image;
 pub(crate) use archive::Archive;
 pub(crate) use library::Library;
-pub(crate) use library::LibraryEntry;
 
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;

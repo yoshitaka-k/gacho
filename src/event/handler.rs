@@ -157,17 +157,19 @@ fn book_move_result(
     if !is_move { return Ok(false); }
 
     // 現在の本を取得
-    let library = state.files.current_library().unwrap();
+    let Some(path) = state.files.current_library_path() else {
+        return Ok(false);
+    };
 
     // 最後に読んだページを取得
     let last_page = if *state.config.open_last_page() {
-        book_model.get_page_by_path(&library.path())?
+        book_model.get_page_by_path(&path)?
     } else {
         None
     };
 
     // ジョブを実行
-    job.book_scan_job.run(library.path().to_path_buf(), last_page);
+    job.book_scan_job.run(path.to_path_buf(), last_page);
 
     Ok(true)
 }

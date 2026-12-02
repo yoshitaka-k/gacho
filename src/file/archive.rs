@@ -4,7 +4,7 @@ use std::io::{Cursor, Read, BufReader};
 use getset::{Getters, Setters};
 use image::ImageReader;
 
-use crate::file;
+use crate::{error, file};
 
 // アーカイブヘッダーのバイト数
 // JPEG の巨大 EXIF 用に大きめに設定
@@ -60,13 +60,27 @@ impl Archive {
     ///
     /// * `path` - アーカイブのパス
     /// * `return` - アーカイブを展開した結果
-    pub fn get_info(&mut self, path: &Path) -> Result<(), Box<dyn std::error::Error>> {
-        let file = File::open(path)?;
+    pub fn get_info(&mut self, path: &Path) -> error::Result<()> {
+        let file = File::open(path).map_err(|e| {
+            error::GachoError::from_io(e, path.to_path_buf())
+        })?;
+
         let mut reader = BufReader::new(file);
         let mut buffer = Vec::new();
 
-        reader.read_to_end(&mut buffer)?;
-        let mut archive = zip::ZipArchive::new(Cursor::new(buffer))?;
+        // アーカイブファイルを読み込む
+        reader.read_to_end(&mut buffer).map_err(|e| {
+            error::GachoError::archive_error(
+                format!("Failed to read archive file: {}", e),
+            )
+        })?;
+
+        // アーカイブを作成する
+        let mut archive = zip::ZipArchive::new(Cursor::new(buffer)).map_err(|e| {
+            error::GachoError::archive_error(
+                format!("Failed to create archive: {}", e),
+            )
+        })?;
 
         // アーカイブのファイル数を取得する
         self.len = archive.len();
@@ -74,7 +88,13 @@ impl Archive {
         // アーカイブのファイルを取得する
         // bytes 以外のデータを取得する（bytes はファイルを指定した時に取得する）
         for i in 0..self.len {
-            let mut file = archive.by_index(i)?;
+            let mut file = archive.by_index(i).map_err(|e| {
+                error::GachoError::archive_error(
+                    format!("Failed to get file from archive: {}", e),
+                )
+            })?;
+
+            // ファイルがディレクトリの場合はスキップする
             if file.is_dir() { continue; }
 
             // zipファイル内の相対パス付きファイル名を取得する
@@ -88,7 +108,11 @@ impl Archive {
 
             // アーカイブ内のファイルのヘッダーの HEADER_BYTES 数を取得する
             let mut header = Vec::new();
-            (&mut file).take(HEADER_BYTES).read_to_end(&mut header)?;
+            (&mut file).take(HEADER_BYTES).read_to_end(&mut header).map_err(|e| {
+                error::GachoError::archive_error(
+                    format!("Failed to read header: {}", e),
+                )
+            })?;
 
             // ファイルのヘッダーのバイト列から画像の幅・高さを取得する
             let size = match ImageReader::new(Cursor::new(header)).with_guessed_format() {
@@ -119,27 +143,41 @@ impl Archive {
     /// アーカイブファイルを取得する
     /// * `index` - アーカイブ内のファイルのインデックス
     /// * `return` - ArchiveFile のインスタンス
-    pub fn get_bytes(&mut self, index: usize) -> Result<&ArchiveFile, Box<dyn std::error::Error>> {
+    pub fn get_bytes(&mut self, index: usize) -> error::Result<&ArchiveFile> {
         // アーカイブファイルを取得する
         let archive_file = self.files.iter_mut()
             .find(|f| f.index == index)
-            .ok_or("file not found")?;
+            .ok_or_else(|| error::GachoError::index_error(index))?;
 
         if !archive_file.bytes.is_empty() {
             return Ok(archive_file);
         }
 
         // アーカイブを取得する
-        let archive = self.archive.as_mut().ok_or("archive not loaded")?;
-        let mut file = archive.by_index(index)?;
+        let archive = self.archive.as_mut().ok_or_else(
+            || error::GachoError::archive_error("archive not loaded")
+        )?;
+
+        // アーカイブからファイルを取得する
+        let mut file = archive.by_index(index).map_err(|e| {
+            error::GachoError::archive_error(
+                format!("Failed to get file from archive: {}", e),
+            )
+        })?;
 
         if file.is_dir() {
-            return Err("file is a directory".into());
+            return Err(error::GachoError::archive_error("file is a directory"));
         }
 
-        // アーカイブからファイルのバイト列を取得する
+        // アーカイブファイルから画像のバイト列を取得
         let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)?;
+        file.read_to_end(&mut bytes).map_err(|e| {
+            error::GachoError::archive_error(
+                format!("Failed to read file from archive: {}", e),
+            )
+        })?;
+
+        // ファイルのバイト列を設定
         archive_file.set_bytes(bytes.clone());
 
         Ok(archive_file)

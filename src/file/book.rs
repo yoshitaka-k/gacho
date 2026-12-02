@@ -85,13 +85,13 @@ impl Book {
                 )
             })?;
 
-            let archive_file = archive.get_bytes(*image.archive_index()).map_err(|e| {
-                error::GachoError::archive_error(
-                    format!("{} : {}", e, image.relative_path().display()),
-                )
-            })?;
+            // アーカイブからファイルのバイト列を取得
+            let archive_file = archive.get_bytes(*image.archive_index())?;
 
+            // ファイルのバイト列を設定
             image.set_bytes(archive_file.bytes().to_vec().into());
+
+            // ファイルの幅・高さを設定
             image.set_size(*archive_file.size());
         }
 
@@ -374,14 +374,12 @@ impl Book {
     /// 本構造体に入れるアーカイブファイル情報を新規作成
     /// * `path` - ドロップされたファイルのパス
     /// * `return` - 結果
-    fn image_new_archive(&mut self,
-        path: &Path,
-    ) -> error::Result<()> {
+    fn image_new_archive(&mut self, path: &Path) -> error::Result<()> {
+        // アーカイブを作成
         let mut archive = file::Archive::new();
-        archive.get_info(&path).map_err(|e| {
-            error::GachoError::archive_error(e.to_string())
-        })?;
+        archive.get_info(&path)?;
 
+        // アーカイブ内のファイルを順番に処理
         for file in archive.files() {
             let image = file::Image::new(
                 path.to_path_buf(),

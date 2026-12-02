@@ -218,8 +218,10 @@ impl OpenFiles {
     /// * `config` - 設定
     /// * `return` - 選択された Image ベクター
     pub fn page_images(&mut self, offset: Option<isize>) -> error::Result<Vec<file::Image>> {
+        // 現在のページリストのインデックスを取得
         let Some(mut current_index) = self.current_spread else { return Ok(vec![]); };
 
+        // オフセットがある場合は現在のページリストのインデックスを更新
         if let Some(offset) = offset {
             if offset > 0 {
                 let Some(add_index) = current_index.checked_add(offset.unsigned_abs()) else { return Ok(vec![]); };

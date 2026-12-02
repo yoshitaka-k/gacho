@@ -7,7 +7,6 @@ use crate::{state, config, error, event, file};
 /// * `files` - 開いているファイル
 /// * `pending_actions` - 処理予約
 /// * `error_token` - エラートークン
-/// メインパネル
 pub(crate) fn view(
     ui: &mut egui::Ui,
     config: &config::Config,
@@ -28,35 +27,12 @@ pub(crate) fn view(
         match files.page_images(None) {
             // 画像がある場合は画像を表示
             Ok(images) if !images.is_empty() => {
-                let n = images.len() as f32;
-                let max_each = egui::vec2(available.x / n, available.y);
-                let sizes: Vec<egui::Vec2> = images.iter().map(|image| {
-                    image.fit_to(max_each)
-                }).collect();
-
-                let total_width: f32 = sizes.iter().map(|size| size.x).sum();
-                let total_height = sizes.iter().map(|size| size.y).fold(0.0_f32, f32::max);
-                let rect = egui::Align2::CENTER_CENTER
-                    .align_size_within_rect(egui::vec2(total_width, total_height), available_rect);
-
-                ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-                    ui.spacing_mut().item_spacing.x = 0.0;
-                    ui.horizontal(|ui| {
-                        // 画像とサイズを組み合わせてベクターに格納
-                        let mut images: Vec<(&file::Image, egui::Vec2)> = images.iter().zip(sizes).collect();
-
-                        // 読み込み方向によって画像を反転
-                        if matches!(config.read_from(), config::ReadFrom::LeftToRight) {
-                            images.reverse();
-                        }
-
-                        // 画像を表示
-                        for (image_file, size) in images {
-                            let image = ui_image(image_file).fit_to_exact_size(size);
-                            image_load(ui, image, image_file, size, true, error_token);
-                        }
-                    });
-                });
+                image_viewer(
+                    ui,
+                    config,
+                    &images,
+                    error_token,
+                );
             }
             // 画像がない場合は何もしない
             Ok(_) => (),
@@ -111,6 +87,7 @@ fn ui_image(image_file: &file::Image) -> egui::Image<'static> {
         egui::Image::new(uri)
     };
 
+    // 画像を表示
     image.maintain_aspect_ratio(true)
         .show_loading_spinner(false)
 }
@@ -132,20 +109,69 @@ fn image_load(
     error_token: &mut state::ErrorToken,
 ) {
     match image.load_for_size(ui.ctx(), size) {
+        // 読み込み完了
         Ok(egui::load::TexturePoll::Ready { .. }) => {
-            // 読み込み完了
             ui.add(image);
         }
+        // 読み込み中
         Ok(egui::load::TexturePoll::Pending { .. }) => {
-            // 読み込み中
             if is_loading {
                 ui.spinner();
             }
         }
+        // 読み込みエラー
         Err(e) => {
-            // 読み込みエラー
             let error = error::GachoError::file_error(e.to_string(), image_file.path().clone());
             error_token.show(error);
         }
     }
+}
+
+/// 画像を表示する
+/// * `ui` - UI
+/// * `config` - 設定
+/// * `images` - 画像
+/// * `error_token` - エラートークン
+fn image_viewer(
+    ui: &mut egui::Ui,
+    config: &config::Config,
+    images: &Vec<file::Image>,
+    error_token: &mut state::ErrorToken,
+) {
+    // 本画像の available_size を先に取る
+    let available_rect = ui.available_rect_before_wrap();
+    let available = available_rect.size();
+
+    // 画像のサイズを計算
+    let n = images.len() as f32;
+    let max_each = egui::vec2(available.x / n, available.y);
+    let sizes: Vec<egui::Vec2> = images.iter().map(|image| {
+        image.fit_to(max_each)
+    }).collect();
+
+    // 画像の総幅と総高を計算
+    let total_width: f32 = sizes.iter().map(|size| size.x).sum();
+    let total_height = sizes.iter().map(|size| size.y).fold(0.0_f32, f32::max);
+    let rect = egui::Align2::CENTER_CENTER
+        .align_size_within_rect(egui::vec2(total_width, total_height), available_rect);
+
+    // 画像を表示
+    ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.horizontal(|ui| {
+            // 画像とサイズを組み合わせてベクターに格納
+            let mut images: Vec<(&file::Image, egui::Vec2)> = images.iter().zip(sizes).collect();
+
+            // 読み込み方向によって画像を反転
+            if matches!(config.read_from(), config::ReadFrom::LeftToRight) {
+                images.reverse();
+            }
+
+            // 画像を表示
+            for (image_file, size) in images {
+                let image = ui_image(image_file).fit_to_exact_size(size);
+                image_load(ui, image, image_file, size, true, error_token);
+            }
+        });
+    });
 }

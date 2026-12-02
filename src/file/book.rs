@@ -77,23 +77,28 @@ impl Book {
             error::GachoError::index_error(index)
         })?;
 
-        // アーカイブの場合は、アーカイブからファイルのバイト列を取得
-        if image.is_archive() && image.is_empty_bytes() {
-            let archive = self.archive.as_mut().ok_or_else(|| {
-                error::GachoError::archive_error(
-                    format!("Archive not found: {}", image.relative_path().display()),
-                )
-            })?;
-
-            // アーカイブからファイルのバイト列を取得
-            let archive_file = archive.get_bytes(*image.archive_index())?;
-
-            // ファイルのバイト列を設定
-            image.set_bytes(archive_file.bytes().to_vec().into());
-
-            // ファイルの幅・高さを設定
-            image.set_size(*archive_file.size());
+        // アーカイブでない場合は、そのまま返す
+        if !image.is_archive() && !image.is_empty_bytes() {
+            return Ok(Some(image.clone()));
         }
+
+        // アーカイブの場合は、アーカイブの中身から画像バイト列を取得
+
+        // アーカイブを取得
+        let archive = self.archive.as_mut().ok_or_else(|| {
+            error::GachoError::archive_error(
+                format!("Archive not found: {}", image.relative_path().display()),
+            )
+        })?;
+
+        // アーカイブからファイルのバイト列を取得
+        let archive_file = archive.get_bytes(*image.archive_index())?;
+
+        // ファイルのバイト列を設定
+        image.set_bytes(archive_file.bytes().to_vec().into());
+
+        // ファイルの幅・高さを設定
+        image.set_size(*archive_file.size());
 
         Ok(Some(image.clone()))
     }

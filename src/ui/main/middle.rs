@@ -24,7 +24,9 @@ pub(crate) fn view(
         let available_rect = ui.available_rect_before_wrap();
         let available = available_rect.size();
 
+        // 現在のページの画像を取得
         match files.page_images(None) {
+            // 画像がある場合は画像を表示
             Ok(images) if !images.is_empty() => {
                 let n = images.len() as f32;
                 let max_each = egui::vec2(available.x / n, available.y);
@@ -56,7 +58,9 @@ pub(crate) fn view(
                     });
                 });
             }
+            // 画像がない場合は何もしない
             Ok(_) => (),
+            // エラーが発生した場合はエラーを表示
             Err(e) => {
                 error_token.show(e);
             }
@@ -64,12 +68,14 @@ pub(crate) fn view(
 
         // 前後の画像を先読み
         for i in 1..=*config.preloading() {
+            // 前の画像を先読み
             if let Ok(images) = files.page_images(Some(i as isize)) {
                 for image_file in images {
                     let _ = ui_image(&image_file).load_for_size(ui.ctx(), available);
                 }
             }
 
+            // 後の画像を先読み
             if let Ok(images) = files.page_images(Some(-(i as isize))) {
                 for image_file in images {
                     let _ = ui_image(&image_file).load_for_size(ui.ctx(), available);

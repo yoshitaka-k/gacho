@@ -15,7 +15,7 @@ pub(crate) struct UpdateJob {
     /// 更新結果を受信するチャネル（更新モーダルを表示するためのトークンとETag）
     result_rx: mpsc::Receiver<(update::UpdateToken, Option<String>)>,
 
-    /// ジョブ実行中のカウント
+    /// ジョブ実行中フラグ
     running_bool: Arc<AtomicBool>,
 
     /// 前回の更新チェック時間

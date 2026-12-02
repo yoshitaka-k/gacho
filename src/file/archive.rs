@@ -55,10 +55,12 @@ impl Archive {
     }
 
     /// アーカイブを展開する
-    /// アーカイブ内のファイルのbyte情報は展開した後に取得するため、ここでは取得しない
+    ///
+    /// アーカイブ内のファイルの byte 情報は展開した後に取得するため、ここでは取得しない
+    ///
     /// * `path` - アーカイブのパス
     /// * `return` - アーカイブを展開した結果
-    pub fn unarchive(&mut self, path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn get_info(&mut self, path: &Path) -> Result<(), Box<dyn std::error::Error>> {
         let file = File::open(path)?;
         let mut reader = BufReader::new(file);
         let mut buffer = Vec::new();
@@ -117,7 +119,7 @@ impl Archive {
     /// アーカイブファイルを取得する
     /// * `index` - アーカイブ内のファイルのインデックス
     /// * `return` - ArchiveFile のインスタンス
-    pub fn get_zipfile(&mut self, index: usize) -> Result<&ArchiveFile, Box<dyn std::error::Error>> {
+    pub fn get_bytes(&mut self, index: usize) -> Result<&ArchiveFile, Box<dyn std::error::Error>> {
         // アーカイブファイルを取得する
         let archive_file = self.files.iter_mut()
             .find(|f| f.index == index)

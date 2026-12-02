@@ -85,7 +85,7 @@ impl Book {
                 )
             })?;
 
-            let archive_file = archive.get_zipfile(*image.archive_index()).map_err(|e| {
+            let archive_file = archive.get_bytes(*image.archive_index()).map_err(|e| {
                 error::GachoError::archive_error(
                     format!("{} : {}", e, image.relative_path().display()),
                 )
@@ -378,7 +378,7 @@ impl Book {
         path: &Path,
     ) -> error::Result<()> {
         let mut archive = file::Archive::new();
-        archive.unarchive(&path).map_err(|e| {
+        archive.get_info(&path).map_err(|e| {
             error::GachoError::archive_error(e.to_string())
         })?;
 

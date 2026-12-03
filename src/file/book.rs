@@ -78,7 +78,7 @@ impl Book {
         })?;
 
         // アーカイブでない場合は、そのまま返す
-        if !image.is_archive() && !image.is_empty_bytes() {
+        if !image.is_archive() || !image.is_empty_bytes() {
             return Ok(Some(image.clone()));
         }
 

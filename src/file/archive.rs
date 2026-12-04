@@ -143,15 +143,15 @@ impl Archive {
 
     /// アーカイブファイルを取得する
     /// * `index` - アーカイブ内のファイルのインデックス
-    /// * `return` - ArchiveFile のインスタンス
-    pub fn get_bytes(&mut self, index: usize) -> error::Result<&ArchiveFile> {
+    /// * `return` - ファイルのバイト列と幅・高さ
+    pub fn get_bytes(&mut self, index: usize) -> error::Result<(Vec<u8>, egui::Vec2)> {
         // アーカイブファイルを取得する
         let archive_file = self.files.iter_mut()
             .find(|f| f.index == index)
             .ok_or_else(|| error::GachoError::index_error(index))?;
 
         if !archive_file.bytes.is_empty() {
-            return Ok(archive_file);
+            return Ok((archive_file.bytes.clone(), *archive_file.size()));
         }
 
         // アーカイブを取得する
@@ -181,7 +181,7 @@ impl Archive {
         // ファイルのバイト列を設定
         archive_file.set_bytes(bytes.clone());
 
-        Ok(archive_file)
+        Ok((bytes, *archive_file.size()))
     }
 }
 

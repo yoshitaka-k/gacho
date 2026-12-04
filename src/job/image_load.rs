@@ -76,11 +76,8 @@ impl LoadJob {
             let result = catch_unwind(AssertUnwindSafe(|| {
                 let archive_result = archive.get_bytes(*image.archive_index());
                 match archive_result {
-                    Ok(archive_file) => {
-                        Ok((
-                            archive_file.bytes().to_vec().into(),
-                            *archive_file.size(),
-                        ))
+                    Ok((bytes, size)) => {
+                        Ok((bytes, size))
                     },
                     Err(e) => Err(e),
                 }
@@ -108,7 +105,7 @@ impl LoadJob {
             };
 
             // ファイルのバイト列を設定
-            image.set_bytes(bytes);
+            image.set_bytes(bytes.into());
 
             // ファイルの幅・高さを設定
             image.set_size(size);

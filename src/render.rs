@@ -59,6 +59,7 @@ impl Render {
         let job = state::Job {
             file_scan_job: job::FileScanJob::new(cc.egui_ctx.clone()),
             book_scan_job: job::BookScanJob::new(cc.egui_ctx.clone()),
+            image_load_job: job::ImageLoadJob::new(cc.egui_ctx.clone()),
             update_job: update::UpdateJob::new(cc.egui_ctx.clone()),
         };
 
@@ -83,6 +84,9 @@ impl eframe::App for Render {
     /// * `ui` - UI
     /// * `frame` - フレーム
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        // 画像読み込みジョブを実行
+        self.load_images();
+
         // ジョブ結果を取得
         self.job_results();
 
@@ -106,6 +110,18 @@ impl eframe::App for Render {
 
 /// private methods
 impl Render {
+    fn load_images(&mut self) {
+        // 現在のページを取得
+        let pages = self.state.files.current_spread_index();
+        if pages.is_empty() { return; }
+
+        // 先読みするページを読み込む
+        for page in pages {
+            // 画像読み込みジョブを実行
+            self.job.image_load_job.run(&mut self.state.files, Some(page));
+        }
+    }
+
     /// ジョブ結果を取得
     fn job_results(&mut self) {
         // 本のスキャンジョブ結果を取得
@@ -113,6 +129,9 @@ impl Render {
 
         // 本のスキャンジョブ結果を取得
         self.job.book_scan_job.result(&mut self.state.config, &mut self.state.files);
+
+        // 画像読み込みジョブ結果を取得
+        self.job.image_load_job.result(&mut self.state.files);
 
         // 更新結果を取得
         self.job.update_job.result(&mut self.state.update_token);

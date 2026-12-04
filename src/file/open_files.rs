@@ -21,6 +21,7 @@ pub struct OpenFiles {
     ///
     /// 開いている本の情報を管理する
     ///
+    #[getset(get = "pub")]
     book: file::Book,
 
     /// 選択されたファイルのインデックス
@@ -81,6 +82,12 @@ impl OpenFiles {
         self.book.path()
     }
 
+    /// 本のページ数を取得
+    /// * `return` - 本のページ数
+    pub fn book_len(&self) -> usize {
+        self.book.len()
+    }
+
     /// 本が空かどうか
     /// * `return` - 本が空かどうか
     pub fn book_is_empty(&self) -> bool {
@@ -126,16 +133,27 @@ impl OpenFiles {
         self.update_page();
     }
 
-    /// ページから現在のページリストのインデックスを取得
-    /// * `page` - ページ
-    /// * `return` - 現在のページリストのインデックス
-    pub fn current_by_page(&self, page: usize) -> Option<usize> {
-        self.spreads.iter().position(|spread| {
-            match spread {
-                Spread::Single { index } => *index == page,
-                Spread::Pair { left, right } => *left == page || *right == page,
+    /// 現在のページを取得
+    /// * `offset` - オフセット
+    /// * `return` - 現在のページ
+    pub fn current_spread_index(&mut self) -> Vec<usize> {
+        // 表示するページのコマ番号を計算する
+        let Some(index) = self.calc_current_index(None) else { return vec![]; };
+
+        // 表示するページの情報を取得
+        let result = self.spreads.get(index).copied().ok_or_else(|| {
+            error::GachoError::index_error(index)
+        });
+
+        // 表示するページの情報を返す
+        match result {
+            Ok(Spread::Single { index }) => vec![index],
+            Ok(Spread::Pair { left, right }) => vec![right, left],
+            Err(e) => {
+                log::error!("Failed to get current spread index: {}", e);
+                vec![]
             }
-        })
+        }
     }
 
     /// 現在の本を取得
@@ -219,18 +237,9 @@ impl OpenFiles {
     /// * `return` - 選択された Image ベクター
     pub fn page_images(&mut self, offset: Option<isize>) -> error::Result<Vec<file::Image>> {
         // 現在のページリストのインデックスを取得
-        let Some(mut current_index) = self.current_spread else { return Ok(vec![]); };
-
-        // オフセットがある場合は現在のページリストのインデックスを更新
-        if let Some(offset) = offset {
-            if offset > 0 {
-                let Some(add_index) = current_index.checked_add(offset.unsigned_abs()) else { return Ok(vec![]); };
-                current_index = add_index;
-            } else {
-                let Some(sub_index) = current_index.checked_sub(offset.unsigned_abs()) else { return Ok(vec![]); };
-                current_index = sub_index;
-            }
-        }
+        let Some(current_index) = self.calc_current_index(offset) else {
+            return Ok(vec![]);
+        };
 
         // ページリストを取得
         let mut images = vec![];
@@ -383,6 +392,17 @@ impl OpenFiles {
             }
         }
     }
+
+    /// 画像読み込み結果を取得
+    /// * `result` - 画像読み込み結果
+    pub fn image_load_result(&mut self,
+        index: usize,
+        result: Option<file::Image>,
+    ) {
+        if let Some(image) = result {
+            let _ = self.book.set_image(index, image);
+        }
+    }
 }
 
 /// private methods
@@ -421,6 +441,45 @@ impl OpenFiles {
         let Some(index) = self.volume else { return false; };
         let Some(_entry) = self.library.get(index) else { return false; };
         true
+    }
+
+    /// ページから現在のページリストのインデックスを取得
+    /// * `page` - ページ
+    /// * `return` - 現在のページリストのインデックス
+    fn current_by_page(&self, page: usize) -> Option<usize> {
+        self.spreads.iter().position(|spread| {
+            match spread {
+                Spread::Single { index } => *index == page,
+                Spread::Pair { left, right } => *left == page || *right == page,
+            }
+        })
+    }
+
+    /// 表示する（表示予定のも）のページのコマ番号（インデックス）を計算
+    /// * `offset` - オフセット
+    /// * `return` - 表示する（表示予定のも）ページのインデックス
+    fn calc_current_index(&mut self, offset: Option<isize>) -> Option<usize> {
+        // 現在のページリストのインデックスを取得
+        let Some(mut current_index) = self.current_spread else {
+            return None;
+        };
+
+        // オフセットがある場合は現在のページリストのインデックスを更新
+        if let Some(offset) = offset {
+            if offset > 0 {
+                let Some(add_index) = current_index.checked_add(offset.unsigned_abs()) else {
+                    return None;
+                };
+                current_index = add_index;
+            } else {
+                let Some(sub_index) = current_index.checked_sub(offset.unsigned_abs()) else {
+                    return None;
+                };
+                current_index = sub_index;
+            }
+        }
+
+        Some(current_index)
     }
 
     /// 次のページを取得

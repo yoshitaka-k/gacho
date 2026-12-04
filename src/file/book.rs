@@ -54,6 +54,12 @@ impl Book {
         self.path = PathBuf::new();
     }
 
+    /// アーカイブを取得
+    /// * `return` - アーカイブのインスタンス
+    pub fn archive(&self) -> Option<&file::Archive> {
+        self.archive.as_ref()
+    }
+
     /// ファイルのIDを取得
     /// * `return` - ファイルのIDリスト
     pub fn image_ids(&self) -> Vec<u64> {
@@ -65,6 +71,18 @@ impl Book {
     /// * `return` - Image のインスタンス
     pub fn get_image_by_index(&self, index: usize) -> Option<&file::Image> {
         self.images.get(index)
+    }
+
+    /// インデックスからファイルを設定
+    /// * `index` - インデックス
+    /// * `image` - Image のインスタンス
+    pub fn set_image(&mut self, index: usize, image: file::Image) -> error::Result<()> {
+        if index >= self.len() { return Ok(()); }
+        let book_image = self.images.get_mut(index).ok_or_else(|| {
+            error::GachoError::index_error(index)
+        })?;
+        *book_image = image;
+        Ok(())
     }
 
     /// インデックスからファイルを取得
@@ -82,23 +100,10 @@ impl Book {
             return Ok(Some(image.clone()));
         }
 
-        // アーカイブの場合は、アーカイブの中身から画像バイト列を取得
-
-        // アーカイブを取得
-        let archive = self.archive.as_mut().ok_or_else(|| {
-            error::GachoError::archive_error(
-                format!("Archive not found: {}", image.relative_path().display()),
-            )
-        })?;
-
-        // アーカイブからファイルのバイト列を取得
-        let archive_file = archive.get_bytes(*image.archive_index())?;
-
-        // ファイルのバイト列を設定
-        image.set_bytes(archive_file.bytes().to_vec().into());
-
-        // ファイルの幅・高さを設定
-        image.set_size(*archive_file.size());
+        // バイト列がない場合は、None を返す
+        if image.is_empty_bytes() {
+            return Ok(None);
+        }
 
         Ok(Some(image.clone()))
     }

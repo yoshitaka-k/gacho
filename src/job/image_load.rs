@@ -76,16 +76,16 @@ impl LoadJob {
             let result = catch_unwind(AssertUnwindSafe(|| {
                 let archive_result = archive.get_bytes(*image.archive_index());
                 match archive_result {
-                    Ok((bytes, size)) => {
-                        Ok((bytes, size))
+                    Ok((bytes, dimension)) => {
+                        Ok((bytes, dimension))
                     },
                     Err(e) => Err(e),
                 }
             }));
 
-            let (bytes, size) = match result {
+            let (bytes, dimension) = match result {
                 // ファイルのバイト列と幅・高さを取得
-                Ok(Ok((bytes, size))) => (bytes, size),
+                Ok(Ok((bytes, dimension))) => (bytes, dimension),
                 // get_bytes() 失敗
                 Ok(Err(e)) => {
                     // ジョブ実行中フラグを降ろす
@@ -108,7 +108,7 @@ impl LoadJob {
             image.set_bytes(bytes.into());
 
             // ファイルの幅・高さを設定
-            image.set_size(size);
+            image.set_dimension(dimension);
 
             // ジョブ実行中フラグを降ろす
             set_running(&running_bool, false);

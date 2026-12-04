@@ -394,7 +394,7 @@ impl Book {
             let image = file::Image::new(
                 path.to_path_buf(),
                 file.relative_path().clone(),
-                Some(*file.size()),
+                Some(*file.dimension()),
                 Some(file.bytes().to_vec()),
                 Some(*file.index()),
             )?;

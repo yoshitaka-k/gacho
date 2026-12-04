@@ -22,7 +22,7 @@ pub(crate) struct ArchiveFile {
 
     /// ファイルの幅・高さ
     #[getset(set = "pub")]
-    size: egui::Vec2,
+    dimension: egui::Vec2,
 
     /// ファイルのバイト列
     #[getset(set = "pub")]
@@ -56,7 +56,7 @@ impl Archive {
 
     /// アーカイブを展開する
     ///
-    /// アーカイブ内のファイルの情報（ファイル名、サイズ、バイト列）を取得する
+    /// アーカイブ内のファイルの情報（ファイル名、幅・高さ、バイト列）を取得する
     /// バイト列は画像を表示する際に展開するタイミングで取得するため、ここでは取得しない
     ///
     /// * `path` - アーカイブのパス
@@ -116,7 +116,7 @@ impl Archive {
             })?;
 
             // ファイルのヘッダーのバイト列から画像の幅・高さを取得する
-            let size = match ImageReader::new(Cursor::new(header)).with_guessed_format() {
+            let dimension = match ImageReader::new(Cursor::new(header)).with_guessed_format() {
                 Ok(reader) => match reader.into_dimensions() {
                     Ok((width, height)) => egui::Vec2::new(width as f32, height as f32),
                     Err(_) => egui::Vec2::ZERO,
@@ -127,7 +127,7 @@ impl Archive {
             self.files.push(ArchiveFile {
                 index: i,
                 relative_path,
-                size,
+                dimension,
                 bytes: Vec::new(),
             });
         }
@@ -151,7 +151,7 @@ impl Archive {
             .ok_or_else(|| error::GachoError::index_error(index))?;
 
         if !archive_file.bytes.is_empty() {
-            return Ok((archive_file.bytes.clone(), *archive_file.size()));
+            return Ok((archive_file.bytes.clone(), *archive_file.dimension()));
         }
 
         // アーカイブを取得する
@@ -181,7 +181,7 @@ impl Archive {
         // ファイルのバイト列を設定
         archive_file.set_bytes(bytes.clone());
 
-        Ok((bytes, *archive_file.size()))
+        Ok((bytes, *archive_file.dimension()))
     }
 }
 

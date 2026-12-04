@@ -27,7 +27,7 @@ pub struct Image {
 
     /// 画像ファイルの幅・高さ
     #[getset(set = "pub")]
-    size: egui::Vec2,
+    dimension: egui::Vec2,
 
     /// ファイルのバイト列
     #[getset(set = "pub")]
@@ -46,7 +46,7 @@ impl Image {
     pub fn new(
         path: PathBuf,
         relative_path: PathBuf,
-        size: Option<egui::Vec2>,
+        dimension: Option<egui::Vec2>,
         bytes: Option<Vec<u8>>,
         archive_index: Option<usize>,
     ) -> Result<Self, error::GachoError> {
@@ -60,8 +60,8 @@ impl Image {
         };
 
         // ファイルの幅・高さを取得
-        let size = if let Some(size) = size {
-            size
+        let dimension = if let Some(dimension) = dimension {
+            dimension
         } else if file::is_image(&path) {
             // 画像ファイルを読み込む
             let reader = ImageReader::open(&path).map_err(|e| {
@@ -94,7 +94,7 @@ impl Image {
             path,
             relative_path,
             extension,
-            size,
+            dimension,
             bytes,
             archive_index: archive_index.unwrap_or(0),
         })
@@ -122,23 +122,23 @@ impl Image {
     /// * `return` - ファイルが横長かどうか
     pub fn is_landscape(&self) -> bool {
         // 横長の比率を計算して アスペクト比が 1.2 より大きい場合は横長と判断
-        (self.size.x as f32 / self.size.y as f32) > 1.2
+        (self.dimension.x as f32 / self.dimension.y as f32) > 1.2
     }
 
     /// 指定した領域に収まる表示サイズを返す
     /// * `max` - 最大サイズ
     /// * `return` - 表示サイズ
     pub fn fit_to(&self, max: egui::Vec2) -> egui::Vec2 {
-        if self.size.x <= 0.0 || self.size.y <= 0.0 {
+        if self.dimension.x <= 0.0 || self.dimension.y <= 0.0 {
             return max;
         }
 
         // 比率を計算
-        let ratio = (max.x / self.size.x).min(max.y / self.size.y);
+        let ratio = (max.x / self.dimension.x).min(max.y / self.dimension.y);
 
         // 比率が有限な場合は表示サイズを計算
         if ratio.is_finite() {
-            self.size * ratio
+            self.dimension * ratio
         } else {
             max
         }

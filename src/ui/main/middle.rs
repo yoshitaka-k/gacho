@@ -96,7 +96,7 @@ fn ui_image(image_file: &file::Image) -> egui::Image<'static> {
 /// * `ui` - UI
 /// * `image` - 画像
 /// * `image_file` - 画像ファイル
-/// * `size` - 画像サイズ
+/// * `display_size` - 表示サイズ
 /// * `is_loading` - 読み込み中かどうか
 /// * `error_token` - エラートークン
 /// * `return` - 読み込み完了
@@ -104,11 +104,11 @@ fn image_load(
     ui: &mut egui::Ui,
     image: egui::Image<'_>,
     image_file: &file::Image,
-    size: egui::Vec2,
+    display_size: egui::Vec2,
     is_loading: bool,
     error_token: &mut state::ErrorToken,
 ) {
-    match image.load_for_size(ui.ctx(), size) {
+    match image.load_for_size(ui.ctx(), display_size) {
         // 読み込み完了
         Ok(egui::load::TexturePoll::Ready { .. }) => {
             ui.add(image);
@@ -145,13 +145,13 @@ fn image_viewer(
     // 画像のサイズを計算
     let n = images.len() as f32;
     let max_each = egui::vec2(available.x / n, available.y);
-    let sizes: Vec<egui::Vec2> = images.iter().map(|image| {
+    let display_sizes: Vec<egui::Vec2> = images.iter().map(|image| {
         image.fit_to(max_each)
     }).collect();
 
     // 画像の総幅と総高を計算
-    let total_width: f32 = sizes.iter().map(|size| size.x).sum();
-    let total_height = sizes.iter().map(|size| size.y).fold(0.0_f32, f32::max);
+    let total_width: f32 = display_sizes.iter().map(|size| size.x).sum();
+    let total_height = display_sizes.iter().map(|size| size.y).fold(0.0_f32, f32::max);
     let rect = egui::Align2::CENTER_CENTER
         .align_size_within_rect(egui::vec2(total_width, total_height), available_rect);
 
@@ -160,7 +160,7 @@ fn image_viewer(
         ui.spacing_mut().item_spacing.x = 0.0;
         ui.horizontal(|ui| {
             // 画像とサイズを組み合わせてベクターに格納
-            let mut images: Vec<(&file::Image, egui::Vec2)> = images.iter().zip(sizes).collect();
+            let mut images: Vec<(&file::Image, egui::Vec2)> = images.iter().zip(display_sizes).collect();
 
             // 読み込み方向によって画像を反転
             if matches!(config.read_from(), config::ReadFrom::LeftToRight) {
@@ -168,9 +168,9 @@ fn image_viewer(
             }
 
             // 画像を表示
-            for (image_file, size) in images {
-                let image = ui_image(image_file).fit_to_exact_size(size);
-                image_load(ui, image, image_file, size, true, error_token);
+            for (image_file, display_size) in images {
+                let image = ui_image(image_file).fit_to_exact_size(display_size);
+                image_load(ui, image, image_file, display_size, true, error_token);
             }
         });
     });

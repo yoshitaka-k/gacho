@@ -136,9 +136,11 @@ impl OpenFiles {
     /// 現在のページを取得
     /// * `offset` - オフセット
     /// * `return` - 現在のページ
-    pub fn current_spread_index(&mut self) -> Vec<usize> {
+    pub fn current_spread_index(&mut self, offset: Option<isize>) -> Vec<usize> {
         // 表示するページのコマ番号を計算する
-        let Some(index) = self.calc_current_index(None) else { return vec![]; };
+        let Some(index) = self.calc_current_index(offset) else {
+            return vec![];
+        };
 
         // 表示するページの情報を取得
         let result = self.spreads.get(index).copied().ok_or_else(|| {
@@ -478,6 +480,9 @@ impl OpenFiles {
                 current_index = sub_index;
             }
         }
+
+        // インデックスが範囲外の場合は None を返す
+        if current_index >= self.spreads.len() { return None; }
 
         Some(current_index)
     }

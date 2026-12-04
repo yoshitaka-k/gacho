@@ -112,13 +112,32 @@ impl eframe::App for Render {
 impl Render {
     fn load_images(&mut self) {
         // 現在のページを取得
-        let pages = self.state.files.current_spread_index();
+        let pages = self.state.files.current_spread_index(None);
         if pages.is_empty() { return; }
 
-        // 先読みするページを読み込む
+        // 現在のページを読み込む
         for page in pages {
             // 画像読み込みジョブを実行
             self.job.image_load_job.run(&mut self.state.files, Some(page));
+        }
+
+        // 先読み処理
+        for i in 1..=*self.state.config.preloading() {
+            // 前のページを先読み
+            let pages = self.state.files.current_spread_index(Some(i as isize));
+            if pages.is_empty() { continue; }
+
+            for page in pages {
+                self.job.image_load_job.run(&mut self.state.files, Some(page));
+            }
+
+            // 後のページを先読み
+            let pages = self.state.files.current_spread_index(Some(-(i as isize)));
+            if pages.is_empty() { continue; }
+
+            for page in pages {
+                self.job.image_load_job.run(&mut self.state.files, Some(page));
+            }
         }
     }
 

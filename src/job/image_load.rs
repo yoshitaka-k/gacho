@@ -11,9 +11,9 @@ pub(crate) struct LoadJob {
     ctx: egui::Context,
 
     /// ジョブ結果を送信するチャネル
-    result_tx: mpsc::Sender<(usize, Option<file::Image>)>,
+    result_tx: mpsc::Sender<(usize, Vec<u8>)>,
     /// ジョブ結果を受信するチャネル
-    result_rx: mpsc::Receiver<(usize, Option<file::Image>)>,
+    result_rx: mpsc::Receiver<(usize, Vec<u8>)>,
 
     /// ジョブ実行中フラグ
     running_bool: Arc<AtomicBool>,
@@ -53,7 +53,7 @@ impl LoadJob {
         // 本の画像を取得
         let book = files.book();
         let image = book.get_image_by_index(index).cloned();
-        let Some(mut image) = image else { return; };
+        let Some(image) = image else { return; };
 
         // アーカイブでない場合は処理を終了
         if !image.is_archive() || !image.is_empty_bytes() { return; }
@@ -72,20 +72,18 @@ impl LoadJob {
 
         // ジョブを実行
         std::thread::spawn(move || {
-            // アーカイブからファイルのバイト列と幅・高さを取得
+            // アーカイブからファイルのバイト列を取得
             let result = catch_unwind(AssertUnwindSafe(|| {
                 let archive_result = archive.get_bytes(*image.archive_index());
                 match archive_result {
-                    Ok((bytes, dimension)) => {
-                        Ok((bytes, dimension))
-                    },
+                    Ok(bytes) => Ok(bytes),
                     Err(e) => Err(e),
                 }
             }));
 
-            let (bytes, dimension) = match result {
-                // ファイルのバイト列と幅・高さを取得
-                Ok(Ok((bytes, dimension))) => (bytes, dimension),
+            let bytes = match result {
+                // ファイルのバイト列を取得
+                Ok(Ok(bytes)) => bytes,
                 // get_bytes() 失敗
                 Ok(Err(e)) => {
                     // ジョブ実行中フラグを降ろす
@@ -104,17 +102,11 @@ impl LoadJob {
                 }
             };
 
-            // ファイルのバイト列を設定
-            image.set_bytes(bytes.into());
-
-            // ファイルの幅・高さを設定
-            image.set_dimension(dimension);
-
             // ジョブ実行中フラグを降ろす
             set_running(&running_bool, false);
 
             // ジョブ結果を送信
-            let _ = result_tx.send((index, Some(image)));
+            let _ = result_tx.send((index, bytes));
 
             // 再描画を要求
             ctx.request_repaint();
@@ -125,8 +117,8 @@ impl LoadJob {
     /// * `files` - ファイルのインスタンス
     pub fn result(&self, files: &mut file::OpenFiles) {
         // ジョブ結果を受信（インデックス, 画像）
-        while let Ok((index, result)) = self.result_rx.try_recv() {
-            files.image_load_result(index, result);
+        while let Ok((index, bytes)) = self.result_rx.try_recv() {
+            files.image_load_result(index, bytes);
         }
     }
 }

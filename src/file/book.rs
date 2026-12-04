@@ -74,14 +74,14 @@ impl Book {
     }
 
     /// インデックスからファイルを設定
-    /// * `index` - インデックス
-    /// * `image` - Image のインスタンス
-    pub fn set_image(&mut self, index: usize, image: file::Image) -> error::Result<()> {
+    /// * `index` - Images のインデックス（0 ～ len()-1）
+    /// * `bytes` - アーカイブから出したバイト列
+    pub fn set_image_bytes(&mut self, index: usize, bytes: Vec<u8>) -> error::Result<()> {
         if index >= self.len() { return Ok(()); }
-        let book_image = self.images.get_mut(index).ok_or_else(|| {
+        let image = self.images.get_mut(index).ok_or_else(|| {
             error::GachoError::index_error(index)
         })?;
-        *book_image = image;
+        image.set_bytes(bytes.into());
         Ok(())
     }
 

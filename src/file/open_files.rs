@@ -396,14 +396,10 @@ impl OpenFiles {
     }
 
     /// 画像読み込み結果を取得
-    /// * `result` - 画像読み込み結果
-    pub fn image_load_result(&mut self,
-        index: usize,
-        result: Option<file::Image>,
-    ) {
-        if let Some(image) = result {
-            let _ = self.book.set_image(index, image);
-        }
+    /// * `index` - アーカイブのインデックス
+    /// * `bytes` - アーカイブから出したバイト列
+    pub fn image_load_result(&mut self, index: usize, bytes: Vec<u8>) {
+        let _ = self.book.set_image_bytes(index, bytes);
     }
 }
 

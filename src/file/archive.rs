@@ -138,13 +138,8 @@ impl Archive {
 
     /// アーカイブファイルを取得する
     /// * `index` - アーカイブ内のファイルのインデックス
-    /// * `return` - ファイルのバイト列と幅・高さ
-    pub fn get_bytes(&mut self, index: usize) -> error::Result<(Vec<u8>, egui::Vec2)> {
-        // アーカイブファイルを取得する
-        let archive_file = self.files.iter()
-            .find(|f| f.index == index)
-            .ok_or_else(|| error::GachoError::index_error(index))?;
-
+    /// * `return` - アーカイブから出したバイト列
+    pub fn get_bytes(&mut self, index: usize) -> error::Result<Vec<u8>> {
         // アーカイブを取得する
         let archive = self.archive.as_mut().ok_or_else(
             || error::GachoError::archive_error("archive not loaded")
@@ -169,7 +164,7 @@ impl Archive {
             )
         })?;
 
-        Ok((bytes, *archive_file.dimension()))
+        Ok(bytes)
     }
 }
 

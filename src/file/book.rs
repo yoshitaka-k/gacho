@@ -395,7 +395,7 @@ impl Book {
                 path.to_path_buf(),
                 file.relative_path().clone(),
                 Some(*file.dimension()),
-                Some(file.bytes().to_vec()),
+                None,
                 Some(*file.index()),
             )?;
 

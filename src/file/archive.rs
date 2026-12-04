@@ -23,10 +23,6 @@ pub(crate) struct ArchiveFile {
     /// ファイルの幅・高さ
     #[getset(set = "pub")]
     dimension: egui::Vec2,
-
-    /// ファイルのバイト列
-    #[getset(set = "pub")]
-    bytes: Vec<u8>,
 }
 
 #[derive(Clone, Getters, Setters)]
@@ -128,7 +124,6 @@ impl Archive {
                 index: i,
                 relative_path,
                 dimension,
-                bytes: Vec::new(),
             });
         }
 
@@ -146,13 +141,9 @@ impl Archive {
     /// * `return` - ファイルのバイト列と幅・高さ
     pub fn get_bytes(&mut self, index: usize) -> error::Result<(Vec<u8>, egui::Vec2)> {
         // アーカイブファイルを取得する
-        let archive_file = self.files.iter_mut()
+        let archive_file = self.files.iter()
             .find(|f| f.index == index)
             .ok_or_else(|| error::GachoError::index_error(index))?;
-
-        if !archive_file.bytes.is_empty() {
-            return Ok((archive_file.bytes.clone(), *archive_file.dimension()));
-        }
 
         // アーカイブを取得する
         let archive = self.archive.as_mut().ok_or_else(
@@ -177,9 +168,6 @@ impl Archive {
                 format!("Failed to read file from archive: {}", e),
             )
         })?;
-
-        // ファイルのバイト列を設定
-        archive_file.set_bytes(bytes.clone());
 
         Ok((bytes, *archive_file.dimension()))
     }

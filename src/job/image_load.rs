@@ -3,7 +3,7 @@
 use std::sync::{mpsc, Arc};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use crate::file;
+use crate::{file, error};
 
 /// 画像読み込みジョブ
 pub(crate) struct LoadJob {
@@ -58,9 +58,12 @@ impl LoadJob {
         // アーカイブでない場合は処理を終了
         if !image.is_archive() || !image.is_empty_bytes() { return; }
 
-        // アーカイブを取得
-        let archive = book.archive();
-        let Some(mut archive) = archive.cloned() else { return; };
+        // file::Archive を取得
+        let Some(archive) = book.archive() else {
+            log::error!("archive not found.");
+            return;
+        };
+        let archive = Arc::clone(archive);
 
         // コンテキストと結果送信チャネルをクローン
         let ctx = self.ctx.clone();
@@ -74,11 +77,11 @@ impl LoadJob {
         std::thread::spawn(move || {
             // アーカイブからファイルのバイト列を取得
             let result = catch_unwind(AssertUnwindSafe(|| {
-                let archive_result = archive.get_bytes(*image.archive_index());
-                match archive_result {
-                    Ok(bytes) => Ok(bytes),
-                    Err(e) => Err(e),
-                }
+                let mut archive = archive.lock().map_err(|_| {
+                    error::GachoError::lock_poisoned()
+                })?;
+
+                archive.get_bytes(*image.archive_index())
             }));
 
             let bytes = match result {

@@ -25,7 +25,7 @@ pub(crate) struct ArchiveFile {
     dimension: egui::Vec2,
 }
 
-#[derive(Clone, Getters, Setters)]
+#[derive(Getters, Setters)]
 #[getset(get = "pub")]
 pub(crate) struct Archive {
     /// アーカイブ

@@ -1,16 +1,18 @@
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use getset::{Getters, MutGetters, Setters};
 
 use crate::{file, error, job};
 
 /// 本の情報
-#[derive(Clone, Getters, MutGetters, Setters)]
+#[derive(Getters, MutGetters, Setters)]
 pub struct Book {
     /// ファイル一覧
     images: Vec<file::Image>,
 
     /// アーカイブ
-    archive: Option<file::Archive>,
+    #[getset(get = "pub")]
+    archive: Option<Arc<Mutex<file::Archive>>>,
 
     /// 本の名前
     #[getset(get = "pub", set = "pub")]
@@ -52,12 +54,6 @@ impl Book {
         self.images.clear();
         self.archive = None;
         self.path = PathBuf::new();
-    }
-
-    /// アーカイブを取得
-    /// * `return` - アーカイブのインスタンス
-    pub fn archive(&self) -> Option<&file::Archive> {
-        self.archive.as_ref()
     }
 
     /// ファイルのIDを取得
@@ -404,7 +400,7 @@ impl Book {
         }
 
         // アーカイブを控えておく
-        self.archive = Some(archive);
+        self.archive = Some(Arc::new(Mutex::new(archive)));
 
         // パスを控えておく
         self.path = path.to_path_buf();

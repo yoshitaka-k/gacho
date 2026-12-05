@@ -120,11 +120,11 @@ impl Book {
     }
 
     /// 本を構築
-    /// * `token` - スキャントークン
+    /// * `token` - 世代トークン
     /// * `path` - 開くファイルのパス
     /// * `base_dir` - ベースディレクトリ
     pub fn build_entries(&mut self,
-        token: &job::ScanToken,
+        token: &job::GenToken,
         path: PathBuf,
         base_dir: &Path,
     ) -> error::Result<bool> {
@@ -193,13 +193,13 @@ impl Book {
 
     /// 本を作成
     /// * `temp_paths` - ファイルのパス
-    /// * `token` - スキャントークン
+    /// * `token` - 世代トークン
     /// * `path` - ドロップされたファイルのパス
     /// * `base_dir` - ドロップされたパスの親（相対パスの基準）
     /// * `return` - 結果
     fn make_book(&mut self,
         temp_paths: &mut Vec<PathBuf>,
-        token: &job::ScanToken,
+        token: &job::GenToken,
         path: &Path,
         base_dir: &Path,
     ) -> error::Result<bool> {
@@ -236,12 +236,12 @@ impl Book {
     }
 
     /// ファイルを検索してパスを保持
-    /// * `token` - スキャントークン
+    /// * `token` - 世代トークン
     /// * `path` - ドロップされたファイルのパス
     /// * `base_dir` - ドロップされたパスの親（相対パスの基準）
     /// * `return` - ファイルのパス
     fn find_make_temp_paths(&mut self,
-        token: &job::ScanToken,
+        token: &job::GenToken,
         path: &Path,
         base_dir: &Path,
     ) -> Vec<PathBuf> {
@@ -287,13 +287,13 @@ impl Book {
     }
 
     /// ファイルを検索
-    /// * `token` - スキャントークン
+    /// * `token` - 世代トークン
     /// * `path` - ドロップされたファイルのパス
     /// * `base_dir` - ドロップされたパスの親（相対パスの基準）
     /// * `return` - ファイルのパス
     fn find_file(&mut self,
         temp_paths: &mut Vec<PathBuf>,
-        token: &job::ScanToken,
+        token: &job::GenToken,
         path: &Path,
         base_dir: &Path,
     ) -> error::Result<()> {

@@ -50,8 +50,8 @@ impl ScanJob {
         path: PathBuf,
         books_last_page: Vec<(PathBuf, usize)>
     ) {
-        // スキャントークンを作成
-        let token: job::ScanToken = job::ScanToken {
+        // 世代トークンを作成
+        let token: job::GenToken = job::GenToken {
             generation: self.generation.load(Ordering::Relaxed),
             current: Arc::clone(&self.generation),
         };

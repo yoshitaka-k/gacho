@@ -3,7 +3,7 @@ mod file_scan;
 mod book_scan;
 mod image_load;
 
-pub(crate) use token::ScanToken;
+pub(crate) use token::GenToken;
 pub(crate) use file_scan::ScanJob as FileScanJob;
 pub(crate) use book_scan::ScanJob as BookScanJob;
 pub(crate) use image_load::LoadJob as ImageLoadJob;

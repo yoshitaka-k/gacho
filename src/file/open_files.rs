@@ -360,10 +360,15 @@ impl OpenFiles {
     /// * `result` - スキャン結果
     pub fn file_scan_result(&mut self,
         config: &config::Config,
-        result: job::FileScanResult
+        result: job::FileScanResult,
+        image_load_job: &mut job::ImageLoadJob,
     ) {
         match result {
             job::FileScanResult::Found { library, volume, book, page } => {
+                // 画像読み込みジョブを停止
+                image_load_job.stop_running();
+
+                // 結果を反映
                 self.library = library;
                 self.volume = volume;
                 self.book = book;
@@ -381,10 +386,15 @@ impl OpenFiles {
     /// * `result` - スキャン結果
     pub fn book_scan_result(&mut self,
         config: &config::Config,
-        result: job::BookScanResult
+        result: job::BookScanResult,
+        image_load_job: &mut job::ImageLoadJob,
     ) {
         match result {
             job::BookScanResult::Found { book, page } => {
+                // 画像読み込みジョブを停止
+                image_load_job.stop_running();
+
+                // 結果を反映
                 self.book = book;
                 self.page = page;
                 self.build_spreads(*config.cover_layout(), *config.page_layout());

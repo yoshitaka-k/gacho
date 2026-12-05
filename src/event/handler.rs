@@ -1,4 +1,4 @@
-use crate::{error, event, state, lang, model};
+use crate::{error, event, state, job, lang, model};
 use crate::event::{open, button};
 
 /// イベントを処理
@@ -24,7 +24,7 @@ pub(crate) fn handle(
                 &mut job.file_scan_job,
                 *state.config.open_last_page(),
             )?;
-            open_result(result)
+            open_result(result, &mut job.image_load_job)
         }
         // フォルダダイアログを開くイベント
         event::EventAction::FolderOpen => {
@@ -34,7 +34,7 @@ pub(crate) fn handle(
                 &mut job.file_scan_job,
                 *state.config.open_last_page(),
             )?;
-            open_result(result)
+            open_result(result, &mut job.image_load_job)
         }
         // ドラッグ&ドロップされたファイルを処理
         event::EventAction::DropOpen(files) => {
@@ -51,7 +51,7 @@ pub(crate) fn handle(
                 egui::ViewportCommand::Focus,
             );
 
-            open_result(result)
+            open_result(result, &mut job.image_load_job)
         }
         // 閉じるボタンイベント
         event::EventAction::Close => {
@@ -59,6 +59,7 @@ pub(crate) fn handle(
             button::book_close(
                 &mut state.files,
                 &mut job.file_scan_job,
+                &mut job.image_load_job,
             );
             Ok(event::ActionResult::None)
         }
@@ -136,8 +137,14 @@ pub(crate) fn handle(
 /// アクション結果を返す
 /// * `result` - ファイルを開けたかどうか
 /// * `return` - アクション結果
-fn open_result(result: bool) -> error::Result<event::ActionResult> {
+fn open_result(
+    result: bool,
+    image_load_job: &mut job::ImageLoadJob,
+) -> error::Result<event::ActionResult> {
     if result {
+        // 画像読み込みジョブを停止
+        image_load_job.stop_running();
+
         Ok(event::ActionResult::OpenFileSuccess)
     } else {
         Ok(event::ActionResult::None)
@@ -155,6 +162,9 @@ fn book_move_result(
     is_move: bool,
 ) -> error::Result<bool> {
     if !is_move { return Ok(false); }
+
+    // 画像読み込みジョブを停止
+    job.image_load_job.stop_running();
 
     // 現在の本を取得
     let Some(path) = state.files.current_library_path() else {

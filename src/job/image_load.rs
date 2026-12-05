@@ -1,9 +1,14 @@
 //! アーカイブ内の画像バイト列を取得するジョブ
 
 use std::sync::{mpsc, Arc};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use crate::{file, error};
+use crate::{error, file, job};
+
+// ジョブの世代の初期値
+const GENERATION_INIT: u64 = 0;
+// ジョブの世代の加算数
+const GENERATION_STEP: u64 = 1;
 
 /// 画像読み込みジョブ
 pub(crate) struct LoadJob {
@@ -11,9 +16,12 @@ pub(crate) struct LoadJob {
     ctx: egui::Context,
 
     /// ジョブ結果を送信するチャネル
-    result_tx: mpsc::Sender<(usize, Vec<u8>)>,
+    result_tx: mpsc::Sender<(u64, usize, Vec<u8>)>,
     /// ジョブ結果を受信するチャネル
-    result_rx: mpsc::Receiver<(usize, Vec<u8>)>,
+    result_rx: mpsc::Receiver<(u64, usize, Vec<u8>)>,
+
+    /// ジョブ実行世代
+    generation: Arc<AtomicU64>,
 
     /// ジョブ実行中フラグ
     running_bool: Arc<AtomicBool>,
@@ -30,6 +38,7 @@ impl LoadJob {
             ctx,
             result_tx,
             result_rx,
+            generation: Arc::new(AtomicU64::new(GENERATION_INIT)),
             running_bool: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -64,6 +73,12 @@ impl LoadJob {
             return;
         };
         let archive = Arc::clone(archive);
+
+        // 世代トークンを作成
+        let token: job::GenToken = job::GenToken {
+            generation: self.generation.load(Ordering::Relaxed),
+            current: Arc::clone(&self.generation),
+        };
 
         // コンテキストと結果送信チャネルをクローン
         let ctx = self.ctx.clone();
@@ -108,8 +123,11 @@ impl LoadJob {
             // ジョブ実行中フラグを降ろす
             set_running(&running_bool, false);
 
+            // キャンセルされていた場合は処理を終了
+            if token.is_canceled() { return; }
+
             // ジョブ結果を送信
-            let _ = result_tx.send((index, bytes));
+            let _ = result_tx.send((token.generation, index, bytes));
 
             // 再描画を要求
             ctx.request_repaint();
@@ -120,9 +138,19 @@ impl LoadJob {
     /// * `files` - ファイルのインスタンス
     pub fn result(&self, files: &mut file::OpenFiles) {
         // ジョブ結果を受信（インデックス, 画像）
-        while let Ok((index, bytes)) = self.result_rx.try_recv() {
+        while let Ok((generation, index, bytes)) = self.result_rx.try_recv() {
+            // 世代が一致していない場合は処理を終了
+            if generation != self.generation.load(Ordering::Relaxed) { continue; }
+
+            // 画像の読み込みを反映
             files.image_load_result(index, bytes);
         }
+    }
+
+    /// ジョブをキャンセル
+    pub fn stop_running(&self) {
+        // ジョブ実行世代を更新
+        self.generation.fetch_add(GENERATION_STEP, Ordering::Relaxed);
     }
 }
 

@@ -144,10 +144,18 @@ impl Render {
     /// ジョブ結果を取得
     fn job_results(&mut self) {
         // 本のスキャンジョブ結果を取得
-        self.job.file_scan_job.result(&mut self.state.config, &mut self.state.files);
+        self.job.file_scan_job.result(
+            &mut self.state.config,
+            &mut self.state.files,
+            &mut self.job.image_load_job,
+        );
 
         // 本のスキャンジョブ結果を取得
-        self.job.book_scan_job.result(&mut self.state.config, &mut self.state.files);
+        self.job.book_scan_job.result(
+            &mut self.state.config,
+            &mut self.state.files,
+            &mut self.job.image_load_job,
+        );
 
         // 画像読み込みジョブ結果を取得
         self.job.image_load_job.result(&mut self.state.files);

@@ -23,9 +23,13 @@ pub(crate) fn setting_open(
 pub(crate) fn book_close(
     files: &mut file::OpenFiles,
     file_scan_job: &mut job::FileScanJob,
+    image_load_job: &mut job::ImageLoadJob,
 ) {
-    // ジョブを停止
+    // ファイル読み込みジョブを停止
     file_scan_job.stop_running();
+
+    // 画像読み込みジョブを停止
+    image_load_job.stop_running();
 
     // 開いている本を閉じる
     files.clear();

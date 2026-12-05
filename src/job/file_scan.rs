@@ -130,13 +130,14 @@ impl ScanJob {
     pub fn result(&self,
         config: &config::Config,
         open_files: &mut file::OpenFiles,
+        image_load_job: &mut job::ImageLoadJob,
     ) {
         // ジョブ結果を受信
         while let Ok((generation, result)) = self.result_rx.try_recv() {
             if generation != self.generation.load(Ordering::Relaxed) { continue; }
 
             // ジョブ結果を反映
-            open_files.file_scan_result(config, result);
+            open_files.file_scan_result(config, result, image_load_job);
         }
     }
 

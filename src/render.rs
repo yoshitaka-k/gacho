@@ -53,6 +53,7 @@ impl Render {
             setting_token: state::SettingToken::new(),
             update_token: update::UpdateToken::new(),
             error_token: state::ErrorToken::new(),
+            load_token: job::LoadToken::new(),
         };
 
         // ジョブを作成
@@ -84,14 +85,14 @@ impl eframe::App for Render {
     /// * `ui` - UI
     /// * `frame` - フレーム
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        // 画像読み込みジョブを実行
-        self.load_images();
-
         // ジョブ結果を取得
         self.job_results();
 
         // OS から渡されたファイルを処理
         self.open_from_os();
+
+        // 画像読み込みジョブを実行
+        self.load_images();
 
         // 入力イベントを処理
         self.input_events(ui);
@@ -117,48 +118,62 @@ impl Render {
 
         // 現在のページを読み込む
         for page in pages {
-            // 画像読み込みジョブを実行
-            self.job.image_load_job.run(&mut self.state.files, Some(page));
+            // ページが読み込み済みかどうか
+            if self.state.files.is_page_loaded(page) { continue; }
+
+            // 画像読み込みトークンに追加
+            self.state.load_token.push(page);
         }
 
         // 先読み処理
         for i in 1..=*self.state.config.preloading() {
-            // 前のページを先読み
+            // 前のページリストを取得
             let pages = self.state.files.current_spread_index(Some(i as isize));
             if pages.is_empty() { continue; }
 
+            // 前のページを先読み
             for page in pages {
-                self.job.image_load_job.run(&mut self.state.files, Some(page));
+                if self.state.files.is_page_loaded(page) { continue; }
+                self.state.load_token.push(page);
             }
 
-            // 後のページを先読み
+            // 後のページリストを取得
             let pages = self.state.files.current_spread_index(Some(-(i as isize)));
             if pages.is_empty() { continue; }
 
+            // 後のページを先読み
             for page in pages {
-                self.job.image_load_job.run(&mut self.state.files, Some(page));
+                if self.state.files.is_page_loaded(page) { continue; }
+                self.state.load_token.push(page);
             }
         }
+
+        // 画像読み込みジョブを実行
+        self.job.image_load_job.run(
+            &mut self.state.files,
+            &mut self.state.load_token,
+        );
     }
 
     /// ジョブ結果を取得
     fn job_results(&mut self) {
         // 本のスキャンジョブ結果を取得
         self.job.file_scan_job.result(
-            &mut self.state.config,
-            &mut self.state.files,
+            &mut self.state,
             &mut self.job.image_load_job,
         );
 
         // 本のスキャンジョブ結果を取得
         self.job.book_scan_job.result(
-            &mut self.state.config,
-            &mut self.state.files,
+            &mut self.state,
             &mut self.job.image_load_job,
         );
 
         // 画像読み込みジョブ結果を取得
-        self.job.image_load_job.result(&mut self.state.files);
+        self.job.image_load_job.result(
+            &mut self.state.files,
+            &mut self.state.load_token,
+        );
 
         // 更新結果を取得
         self.job.update_job.result(&mut self.state.update_token);
@@ -253,6 +268,9 @@ impl Render {
             Ok(true) => {
                 // 最後に読んだページを保存
                 self.save_last_page();
+
+                // 画像読み込みトークンをクリア
+                self.state.load_token.clear();
 
                 // 画面に表示させるページリストを作成
                 self.state.files.build_spreads(

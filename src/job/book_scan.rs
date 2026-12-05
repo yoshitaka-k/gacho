@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::{mpsc, Arc};
 use std::sync::atomic::{AtomicU64, Ordering};
-use crate::{config, file, job};
+use crate::{state, job, file};
 
 // ジョブの世代の初期値
 const GENERATION_INIT: u64 = 0;
@@ -97,11 +97,10 @@ impl ScanJob {
     }
 
     /// ジョブ結果を受信
-    /// * `config` - 設定
-    /// * `open_files` - 開いているファイルの情報
+    /// * `state` - アプリケーションの状態
+    /// * `image_load_job` - 画像読み込みジョブ
     pub fn result(&self,
-        config: &config::Config,
-        open_files: &mut file::OpenFiles,
+        state: &mut state::State,
         image_load_job: &mut job::ImageLoadJob,
     ) {
         // ジョブ結果を受信
@@ -109,7 +108,12 @@ impl ScanJob {
             if generation != self.generation.load(Ordering::Relaxed) { continue; }
 
             // ジョブ結果を反映
-            open_files.book_scan_result(config, result, image_load_job);
+            state.files.book_scan_result(
+                &state.config,
+                result,
+                &mut state.load_token,
+                image_load_job,
+            );
         }
     }
 }

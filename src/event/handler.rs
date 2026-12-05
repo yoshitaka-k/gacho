@@ -24,7 +24,7 @@ pub(crate) fn handle(
                 &mut job.file_scan_job,
                 *state.config.open_last_page(),
             )?;
-            open_result(result, &mut job.image_load_job)
+            open_result(result, &mut state.load_token, &mut job.image_load_job)
         }
         // フォルダダイアログを開くイベント
         event::EventAction::FolderOpen => {
@@ -34,7 +34,7 @@ pub(crate) fn handle(
                 &mut job.file_scan_job,
                 *state.config.open_last_page(),
             )?;
-            open_result(result, &mut job.image_load_job)
+            open_result(result, &mut state.load_token, &mut job.image_load_job)
         }
         // ドラッグ&ドロップされたファイルを処理
         event::EventAction::DropOpen(files) => {
@@ -51,13 +51,14 @@ pub(crate) fn handle(
                 egui::ViewportCommand::Focus,
             );
 
-            open_result(result, &mut job.image_load_job)
+            open_result(result, &mut state.load_token, &mut job.image_load_job)
         }
         // 閉じるボタンイベント
         event::EventAction::Close => {
             // 開いている本を閉じる
             button::book_close(
                 &mut state.files,
+                &mut state.load_token,
                 &mut job.file_scan_job,
                 &mut job.image_load_job,
             );
@@ -139,11 +140,15 @@ pub(crate) fn handle(
 /// * `return` - アクション結果
 fn open_result(
     result: bool,
+    token: &mut job::LoadToken,
     image_load_job: &mut job::ImageLoadJob,
 ) -> error::Result<event::ActionResult> {
     if result {
         // 画像読み込みジョブを停止
         image_load_job.stop_running();
+
+        // 画像読み込みトークンをクリア
+        token.clear();
 
         Ok(event::ActionResult::OpenFileSuccess)
     } else {
@@ -154,7 +159,9 @@ fn open_result(
 /// 本を移動するかどうかを処理
 /// * `state` - 状態
 /// * `job` - ジョブ
-/// * `result` - 前後の本を読み込むかどうか
+/// * `book_model` - 本のモデル
+/// * `is_move` - 前後の本を読み込むかどうか
+/// * `return` - 結果
 fn book_move_result(
     state: &mut state::State,
     job: &mut state::Job,
@@ -165,6 +172,9 @@ fn book_move_result(
 
     // 画像読み込みジョブを停止
     job.image_load_job.stop_running();
+
+    // 画像読み込みトークンをクリア
+    state.load_token.clear();
 
     // 現在の本を取得
     let Some(path) = state.files.current_library_path() else {

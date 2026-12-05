@@ -4,6 +4,7 @@ mod book_scan;
 mod image_load;
 
 pub(crate) use token::GenToken;
+pub(crate) use token::LoadToken;
 pub(crate) use file_scan::ScanJob as FileScanJob;
 pub(crate) use book_scan::ScanJob as BookScanJob;
 pub(crate) use image_load::LoadJob as ImageLoadJob;
@@ -30,4 +31,9 @@ pub(crate) enum FileScanResult {
 pub(crate) enum BookScanResult {
     Found { book: file::Book, page: Option<usize> },
     Failed { path: PathBuf, error: String },
+}
+
+pub(crate) enum LoadResult {
+    Found { index: usize, bytes: Vec<u8> },
+    Failed { index: usize, error: String },
 }

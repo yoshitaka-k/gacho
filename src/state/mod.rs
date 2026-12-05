@@ -12,6 +12,7 @@ pub(crate) struct State {
     pub setting_token: SettingToken,
     pub update_token: update::UpdateToken,
     pub error_token: ErrorToken,
+    pub load_token: job::LoadToken,
 }
 
 /// ジョブ

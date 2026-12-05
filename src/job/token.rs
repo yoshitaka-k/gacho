@@ -1,11 +1,12 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use getset::{Getters, Setters, MutGetters};
 
 /// 世代トークン
-/// * `generation` - ジョブ実行時の世代
-/// * `current` - 今のジョブ実行中の世代（BookScanJob と共通）
 pub(crate) struct GenToken {
+    /// ジョブ実行時の世代
     pub generation: u64,
+    /// 今のジョブ実行中の世代（BookScanJob と共通）
     pub current: Arc<AtomicU64>,
 }
 impl GenToken {
@@ -13,5 +14,65 @@ impl GenToken {
     /// * `return` - キャンセルされたかどうか
     pub fn is_canceled(&self) -> bool {
         self.current.load(Ordering::Relaxed) != self.generation
+    }
+}
+
+/// 画像読み込みアイテム
+/// * `index` - インデックス
+/// * `running` - 実行中かどうか
+#[derive(Debug, Clone, Getters, Setters)]
+#[getset(get = "pub")]
+pub(crate) struct LoadItem {
+    index: usize,
+
+    #[getset(set = "pub")]
+    running: bool,
+}
+impl LoadItem {
+    /// 新しい LoadItem を作成
+    /// * `index` - インデックス
+    pub fn new(index: usize) -> Self {
+        Self { index, running: false }
+    }
+
+    /// 実行中かどうか
+    /// * `return` - 実行中かどうか
+    pub fn is_running(&self) -> bool {
+        self.running
+    }
+}
+
+/// 画像読み込みトークン
+/// * `items` - LoadItem のリスト
+#[derive(MutGetters)]
+#[getset(get_mut = "pub")]
+pub(crate) struct LoadToken {
+    items: Vec<LoadItem>,
+}
+impl LoadToken {
+    /// 新しい LoadToken を作成
+    pub fn new() -> Self {
+        Self { items: vec![] }
+    }
+
+    /// LoadItem をクリア
+    pub fn clear(&mut self) {
+        self.items.clear();
+    }
+
+    /// 新しい LoadItem を追加
+    /// * `index` - 追加するインデックス
+    pub fn push(&mut self, index: usize) {
+        // すでに追加されている場合は処理を終了
+        if self.items.iter().any(|item| *item.index() == index) { return; }
+
+        // 新しい LoadItem を追加
+        self.items.push(LoadItem::new(index));
+    }
+
+    /// 指定したインデックスの LoadItem を削除
+    /// * `index` - 削除するインデックス
+    pub fn remove(&mut self, index: usize) {
+        self.items.retain(|item| *item.index() != index);
     }
 }

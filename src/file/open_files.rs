@@ -124,6 +124,15 @@ impl OpenFiles {
         (self.is_prev_book(), self.is_next_book())
     }
 
+    /// ページが読み込み済みかどうか
+    /// * `index` - インデックス
+    /// * `return` - ページが読み込み済みかどうか
+    pub fn is_page_loaded(&self, index: usize) -> bool {
+        let image = self.book.get_image_by_index(index);
+        let Some(image) = image else { return false; };
+        !image.is_archive() || !image.is_empty_bytes()
+    }
+
     /// 現在のページリストのインデックスを設定
     /// * `index` - 現在のページリストのインデックス
     pub fn set_current_spread(&mut self, index: usize) {
@@ -358,15 +367,21 @@ impl OpenFiles {
     /// スキャン結果を取得
     /// * `config` - 設定
     /// * `result` - スキャン結果
+    /// * `token` - 画像読み込みトークン
+    /// * `image_load_job` - 画像読み込みジョブ
     pub fn file_scan_result(&mut self,
         config: &config::Config,
         result: job::FileScanResult,
+        token: &mut job::LoadToken,
         image_load_job: &mut job::ImageLoadJob,
     ) {
         match result {
             job::FileScanResult::Found { library, volume, book, page } => {
                 // 画像読み込みジョブを停止
                 image_load_job.stop_running();
+
+                // 画像読み込みトークンをクリア
+                token.clear();
 
                 // 結果を反映
                 self.library = library;
@@ -384,15 +399,21 @@ impl OpenFiles {
     /// スキャン結果を取得
     /// * `config` - 設定
     /// * `result` - スキャン結果
+    /// * `token` - 画像読み込みトークン
+    /// * `image_load_job` - 画像読み込みジョブ
     pub fn book_scan_result(&mut self,
         config: &config::Config,
         result: job::BookScanResult,
+        token: &mut job::LoadToken,
         image_load_job: &mut job::ImageLoadJob,
     ) {
         match result {
             job::BookScanResult::Found { book, page } => {
                 // 画像読み込みジョブを停止
                 image_load_job.stop_running();
+
+                // 画像読み込みトークンをクリア
+                token.clear();
 
                 // 結果を反映
                 self.book = book;
@@ -406,10 +427,26 @@ impl OpenFiles {
     }
 
     /// 画像読み込み結果を取得
-    /// * `index` - アーカイブのインデックス
-    /// * `bytes` - アーカイブから出したバイト列
-    pub fn image_load_result(&mut self, index: usize, bytes: Vec<u8>) {
-        let _ = self.book.set_image_bytes(index, bytes);
+    /// * `result` - 画像読み込み結果
+    /// * `token` - 画像読み込みトークン
+    pub fn image_load_result(&mut self,
+        result: job::LoadResult,
+        token: &mut job::LoadToken,
+    ) {
+        match result {
+            job::LoadResult::Found { index, bytes } => {
+                // トークンから LoadItem を削除
+                token.remove(index);
+
+                let _ = self.book.set_image_bytes(index, bytes);
+            }
+            job::LoadResult::Failed { index, error } => {
+                // トークンから LoadItem を削除
+                token.remove(index);
+
+                log::error!("Failed: {} {}", index, error);
+            }
+        }
     }
 }
 

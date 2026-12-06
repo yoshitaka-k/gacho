@@ -24,7 +24,7 @@ pub(crate) fn view(
     };
 
     // ヘッダーパネルを表示
-    setting::header_panel(ui, svg::IMAGE, lang::current().setting_general.layout);
+    setting::header_panel(ui, svg::IMAGE, lang::current().setting_layout.layout);
 
     egui::Frame::group(ui.style()).show(ui, |ui| {
         // 横幅いっぱいまで伸ばす
@@ -32,10 +32,10 @@ pub(crate) fn view(
 
         // ページ送り方向を表示
         ui.horizontal(|ui| {
-            ui::add_label(ui, lang::current().setting_general.read_from, readfrom_label_width);
+            ui::add_label(ui, lang::current().setting_layout.read_from, readfrom_label_width);
             ui.scope(|ui| {
-                ui.radio_value(config.read_from_mut(), config::ReadFrom::RightToLeft, lang::current().setting_general.rtl);
-                ui.radio_value(config.read_from_mut(), config::ReadFrom::LeftToRight, lang::current().setting_general.ltr);
+                ui.radio_value(config.read_from_mut(), config::ReadFrom::RightToLeft, lang::current().setting_layout.rtl);
+                ui.radio_value(config.read_from_mut(), config::ReadFrom::LeftToRight, lang::current().setting_layout.ltr);
             });
         });
 
@@ -45,23 +45,23 @@ pub(crate) fn view(
 
         // 画面表示の表示方式を表示
         ui.horizontal(|ui| {
-            ui::add_label(ui, lang::current().setting_general.page_layout, layout_label_width);
+            ui::add_label(ui, lang::current().setting_layout.page_layout, layout_label_width);
             ui.scope(|ui| {
-                ui.radio_value(config.page_layout_mut(), config::PageLayout::Single, lang::current().setting_general.single_page);
-                ui.radio_value(config.page_layout_mut(), config::PageLayout::Spread, lang::current().setting_general.spread_page);
+                ui.radio_value(config.page_layout_mut(), config::PageLayout::Single, lang::current().setting_layout.single_page);
+                ui.radio_value(config.page_layout_mut(), config::PageLayout::Spread, lang::current().setting_layout.spread_page);
             });
         });
 
         // 表紙表示方式を表示
         ui.horizontal(|ui| {
-            ui::add_label(ui, lang::current().setting_general.cover_layout, layout_label_width);
+            ui::add_label(ui, lang::current().setting_layout.cover_layout, layout_label_width);
             ui.scope(|ui| {
-                ui.radio_value(config.cover_layout_mut(), config::CoverLayout::Single, lang::current().setting_general.single_cover);
-                ui.radio_value(config.cover_layout_mut(), config::CoverLayout::Spread, lang::current().setting_general.spread_cover);
+                ui.radio_value(config.cover_layout_mut(), config::CoverLayout::Single, lang::current().setting_layout.single_cover);
+                ui.radio_value(config.cover_layout_mut(), config::CoverLayout::Spread, lang::current().setting_layout.spread_cover);
             });
         });
 
         // 画面表示の表示方式を変更した場合は本を再読み込みする必要がある
-        setting::warning_note(ui, lang::current().setting_general.layout_warning);
+        setting::warning_note(ui, lang::current().setting_layout.layout_warning);
     });
 }

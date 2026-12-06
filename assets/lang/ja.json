@@ -23,13 +23,16 @@
       "general": "一般",
       "layout": "レイアウト",
       "memory": "メモリ",
+      "preloading": "先読み",
       "about": "情報"
     },
     "setting_general": {
       "language": "言語",
       "theme": "テーマ",
       "dark": "Dark",
-      "light": "Light",
+      "light": "Light"
+    },
+    "setting_layout": {
       "layout": "レイアウト",
       "read_from": "読み方向",
       "rtl": "右から左",
@@ -40,15 +43,21 @@
       "cover_layout": "表紙レイアウト",
       "single_cover": "単ページ表紙",
       "spread_cover": "見開き表紙",
-      "layout_warning": "レイアウトの変更を反映するには、本を開き直してください。",
+      "layout_warning": "レイアウトの変更を反映するには、本を開き直してください。"
+    },
+    "setting_memory": {
+      "memory": "メモリ",
       "remembered_last_page": "最終ページを記憶",
       "open_last_page": "最終ページを開く",
-      "memory": "メモリ",
       "yes": "はい",
       "no": "いいえ",
-      "memory_warning": "保存したページから再開するには、本を開き直してください。",
+      "memory_warning": "保存したページから再開するには、本を開き直してください。"
+    },
+    "setting_preloading": {
       "preloading": "先読み",
-      "load_pages": "読み込むページ数"
+      "load_pages": "読み込むページ数",
+      "concurrent": "並行処理",
+      "processing": "処理数"
     },
     "setting_about": {
       "about": "情報",

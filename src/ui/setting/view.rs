@@ -1,7 +1,7 @@
 use crate::{state, lang, event, ui};
 use crate::event::input;
 use crate::ui::modal;
-use crate::ui::setting::{top, general, layout, memory, about};
+use crate::ui::setting::{top, general, layout, memory, preloading, about};
 
 /// 設定ウィンドウを表示
 /// * `ctx` - コンテキスト
@@ -44,6 +44,7 @@ pub(crate) fn view(
                 state::SettingTab::General => general::view(ui, &mut state.config),
                 state::SettingTab::Layout => layout::view(ui, &mut state.config),
                 state::SettingTab::Memory => memory::view(ui, &mut state.config),
+                state::SettingTab::Preloading => preloading::view(ui, &mut state.config),
                 state::SettingTab::About => about::view(ui, &state.update_token, pending_actions),
             }
         });

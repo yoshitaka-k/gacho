@@ -26,6 +26,7 @@ pub(crate) fn view(
             ui.selectable_value(&mut setting_token.tab, state::SettingTab::General, state::SettingTab::General.to_string());
             ui.selectable_value(&mut setting_token.tab, state::SettingTab::Layout, state::SettingTab::Layout.to_string());
             ui.selectable_value(&mut setting_token.tab, state::SettingTab::Memory, state::SettingTab::Memory.to_string());
+            ui.selectable_value(&mut setting_token.tab, state::SettingTab::Preloading, state::SettingTab::Preloading.to_string());
             ui.selectable_value(&mut setting_token.tab, state::SettingTab::About, state::SettingTab::About.to_string());
 
             // タブの選択時の背景色をリセット

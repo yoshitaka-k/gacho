@@ -23,13 +23,16 @@
       "general": "General",
       "layout": "Layout",
       "memory": "Memory",
+      "preloading": "Preloading",
       "about": "About"
     },
     "setting_general": {
       "language": "Language",
       "theme": "Theme",
       "dark": "Dark",
-      "light": "Light",
+      "light": "Light"
+    },
+    "setting_layout": {
       "layout": "Layout",
       "read_from": "Read from",
       "rtl": "Right to Left",
@@ -40,15 +43,21 @@
       "cover_layout": "Cover Layout",
       "single_cover": "Single Cover",
       "spread_cover": "Two-Cover Spread",
-      "layout_warning": "Reopen the book file to apply the layout changes.",
+      "layout_warning": "Reopen the book file to apply the layout changes."
+    },
+    "setting_memory": {
+      "memory": "Memory",
       "remembered_last_page": "Remembered last page",
       "open_last_page": "Open last page",
-      "memory": "Memory",
       "yes": "Yes",
       "no": "No",
-      "memory_warning": "Reopen the book to resume from the saved page.",
+      "memory_warning": "Reopen the book to resume from the saved page."
+    },
+    "setting_preloading": {
       "preloading": "Preloading",
-      "load_pages": "Load pages"
+      "load_pages": "Load pages",
+      "concurrent": "Concurrent",
+      "processing": "Processing"
     },
     "setting_about": {
       "about": "About",

@@ -73,6 +73,13 @@ const PRELOADING_EN_LABEL_WIDTH: f32 = 70.0;
 /// 前処理数の日本語のラベルの幅
 const PRELOADING_JA_LABEL_WIDTH: f32 = 110.0;
 
+// 画像読み込みの並行処理数のラベルの幅
+
+/// 並行処理数の英語のラベルの幅
+const CONCURRENT_EN_LABEL_WIDTH: f32 = 70.0;
+/// 並行処理数の日本語のラベルの幅
+const CONCURRENT_JA_LABEL_WIDTH: f32 = 110.0;
+
 /// パネルの内側のマージン
 pub(crate) const PANEL_INNER_MARGIN: egui::Margin = egui::Margin {
     left: 8, right: 8, top: 0, bottom: 0,

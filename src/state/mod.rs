@@ -29,6 +29,7 @@ pub(crate) enum SettingTab {
     General,
     Layout,
     Memory,
+    Preloading,
     About,
 }
 impl std::fmt::Display for SettingTab {
@@ -37,6 +38,7 @@ impl std::fmt::Display for SettingTab {
             SettingTab::General => write!(f, "{}", lang::current().setting.general),
             SettingTab::Layout => write!(f, "{}", lang::current().setting.layout),
             SettingTab::Memory => write!(f, "{}", lang::current().setting.memory),
+            SettingTab::Preloading => write!(f, "{}", lang::current().setting.preloading),
             SettingTab::About => write!(f, "{}", lang::current().setting.about),
         }
     }

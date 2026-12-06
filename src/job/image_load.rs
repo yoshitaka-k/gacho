@@ -12,8 +12,6 @@ const GENERATION_STEP: u64 = 1;
 
 /// ジョブ実行中カウントの加算数
 const RUNNING_COUNT_STEP: u64 = 1;
-/// ジョブ実行中カウントの最大値
-const RUNNING_COUNT_MAX: u64 = 3;
 
 /// 画像読み込みジョブ
 pub(crate) struct LoadJob {
@@ -49,9 +47,11 @@ impl LoadJob {
     }
 
     /// ジョブを実行
+    /// * `concurrent` - 並行処理数
     /// * `files` - ファイルのインスタンス
     /// * `index` - ファイルのインデックス
     pub fn run(&mut self,
+        concurrent: usize,
         files: &mut file::OpenFiles,
         load_token: &mut job::LoadToken,
     ) {
@@ -60,8 +60,8 @@ impl LoadJob {
             // タスクが実行済みの場合はスキップ
             if item.is_running() { continue; }
 
-            // 実行カウントが最大値を超えている場合はスキップ
-            if !self.can_spawn() { continue; }
+            // 実行カウントが並行処理数を超えている場合はスキップ
+            if !self.can_spawn(concurrent) { continue; }
 
             // 本のファイル数がインデックスより小さい場合はスキップ
             let index = *item.index();
@@ -157,10 +157,11 @@ impl LoadJob {
 
 /// private methods
 impl LoadJob {
-    /// ジョブ実行中カウントが最大値を超えているかどうか
-    /// * `return` - 最大カウント内かどうか
-    fn can_spawn(&self) -> bool {
-        self.running_count.load(Ordering::Relaxed) < RUNNING_COUNT_MAX
+    /// ジョブ実行中カウントが並行処理数を超えているかどうか
+    /// * `concurrent` - 並行処理数
+    /// * `return` - 並行処理数内かどうか
+    fn can_spawn(&self, concurrent: usize) -> bool {
+        self.running_count.load(Ordering::Relaxed) < concurrent as u64
     }
 }
 

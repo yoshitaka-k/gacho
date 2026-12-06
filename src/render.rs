@@ -150,6 +150,7 @@ impl Render {
 
         // 画像読み込みジョブを実行
         self.job.image_load_job.run(
+            *self.state.config.concurrent(),
             &mut self.state.files,
             &mut self.state.load_token,
         );

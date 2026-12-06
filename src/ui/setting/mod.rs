@@ -2,6 +2,7 @@ mod view;
 mod top;
 mod general;
 mod layout;
+mod preloading;
 mod memory;
 mod about;
 

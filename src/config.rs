@@ -1,7 +1,7 @@
 use getset::{Getters, MutGetters};
 use serde::{Deserialize, Serialize};
 
-/// 次の画像の表示数
+/// 前後の画像を読み込む数のデフォルト値
 const DEFAULT_PRELOADING: usize = 5;
 
 /// 並行処理数のデフォルト値
@@ -12,9 +12,9 @@ pub(crate) const MIN_PAGE_INDEX: usize = 0;
 /// 最大ページインデックス
 pub(crate) const MAX_PAGE_INDEX: usize = 0;
 
-/// 前処理数の最小値
+/// 前後の画像を読み込む数の最小値
 pub(crate) const MIN_PRELOADING: usize = 0;
-/// 前処理数の最大値
+/// 前後の画像を読み込む数の最大値
 pub(crate) const MAX_PRELOADING: usize = 10;
 
 /// 並行処理数の最小値
@@ -62,7 +62,7 @@ pub struct Config {
     #[getset(get_mut = "pub")]
     open_last_page: bool,
 
-    /// 前処理数
+    /// 前後の画像を読み込む数
     preloading: usize,
 
     /// 並行処理数

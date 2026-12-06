@@ -66,11 +66,11 @@ const MEMORY_EN_LABEL_WIDTH: f32 = 140.0;
 /// メモリの日本語のラベルの幅
 const MEMORY_JA_LABEL_WIDTH: f32 = 110.0;
 
-// 前処理数のラベルの幅
+// 前後の画像を読み込む数のラベルの幅
 
-/// 前処理数の英語のラベルの幅
+/// 前後の画像を読み込む数の英語のラベルの幅
 const PRELOADING_EN_LABEL_WIDTH: f32 = 70.0;
-/// 前処理数の日本語のラベルの幅
+/// 前後の画像を読み込む数の日本語のラベルの幅
 const PRELOADING_JA_LABEL_WIDTH: f32 = 110.0;
 
 // 画像読み込みの並行処理数のラベルの幅

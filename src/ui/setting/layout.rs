@@ -2,7 +2,7 @@ use crate::{config, lang, ui};
 use crate::ui::assets::svg;
 use crate::ui::setting;
 
-/// 前処理数を表示
+/// レイアウトを表示
 /// * `config` - 設定
 /// * `ui` - UI
 pub(crate) fn view(

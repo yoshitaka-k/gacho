@@ -55,31 +55,53 @@ impl LoadJob {
         files: &mut file::OpenFiles,
         load_token: &mut job::LoadToken,
     ) {
+        let mut skipped_indexes: Vec<usize> = Vec::new();
+
         // 画像読み込みタスクを処理
         for item in load_token.items_mut() {
             // タスクが実行済みの場合はスキップ
             if item.is_running() { continue; }
 
-            // 実行カウントが並行処理数を超えている場合はスキップ
-            if !self.can_spawn(concurrent) { continue; }
+            // 処理するインデックスを取得
+            let index = *item.index();
 
             // 本のファイル数がインデックスより小さい場合はスキップ
-            let index = *item.index();
-            if files.book_len() <= index { continue; }
+            if files.book_len() <= index {
+                skipped_indexes.push(index);
+                continue;
+            }
+
+            // 実行カウントが並行処理数を超えている場合はスキップ
+            if !self.can_spawn(concurrent) {
+                skipped_indexes.push(index);
+                continue;
+            }
 
             // 本の画像を取得
             let book = files.book();
-            let image = book.get_image_by_index(index).cloned();
-            let Some(image) = image else { continue; };
-
-            // アーカイブでない場合はスキップ
-            if !image.is_archive() || !image.is_empty_bytes() { continue; }
-
-            // file::Archive を取得
-            let Some(archive) = book.archive().clone() else {
-                log::error!("archive not found.");
+            let Some(image) = book.get_image_by_index(index) else {
+                skipped_indexes.push(index);
                 continue;
             };
+
+            // アーカイブでない場合はスキップ
+            if !image.is_archive() || !image.is_empty_bytes() {
+                skipped_indexes.push(index);
+                continue;
+            }
+
+            // file::Archive を取得
+            let Some(archive) = book.archive() else {
+                log::error!("archive not found. index: {}", index);
+                skipped_indexes.push(index);
+                continue;
+            };
+
+            // 画像のアーカイブインデックスを取得
+            let archive_index = *image.archive_index();
+
+            // file::Archive をクローン
+            let archive = archive.clone();
 
             // 世代トークンを作成
             let token: job::GenToken = job::GenToken {
@@ -103,7 +125,7 @@ impl LoadJob {
                 // アーカイブからファイルのバイト列を取得
                 let result = catch_unwind(AssertUnwindSafe(|| {
                     // ファイルのバイト列を取得
-                    archive.get_bytes(*image.archive_index())
+                    archive.get_bytes(archive_index)
                 }));
 
                 let result = match result {
@@ -127,6 +149,11 @@ impl LoadJob {
                 // 再描画を要求
                 ctx.request_repaint();
             });
+        }
+
+        // スキップされたインデックスからタスクを削除
+        for index in skipped_indexes {
+            load_token.remove(index);
         }
     }
 

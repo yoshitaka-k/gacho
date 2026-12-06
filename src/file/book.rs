@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 use getset::{Getters, MutGetters, Setters};
 
 use crate::{file, error, job};
@@ -12,7 +11,7 @@ pub struct Book {
 
     /// アーカイブ
     #[getset(get = "pub")]
-    archive: Option<Arc<Mutex<file::Archive>>>,
+    archive: Option<file::Archive>,
 
     /// 本の名前
     #[getset(get = "pub", set = "pub")]
@@ -400,7 +399,7 @@ impl Book {
         }
 
         // アーカイブを控えておく
-        self.archive = Some(Arc::new(Mutex::new(archive)));
+        self.archive = Some(archive);
 
         // パスを控えておく
         self.path = path.to_path_buf();

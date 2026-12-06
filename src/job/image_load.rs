@@ -3,7 +3,7 @@
 use std::sync::{mpsc, Arc};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use crate::{error, file, job};
+use crate::{file, job};
 
 /// ジョブの世代の初期値
 const GENERATION_INIT: u64 = 0;
@@ -55,6 +55,7 @@ impl LoadJob {
         files: &mut file::OpenFiles,
         load_token: &mut job::LoadToken,
     ) {
+        // 画像読み込みタスクを処理
         for item in load_token.items_mut() {
             // タスクが実行済みの場合はスキップ
             if item.is_running() { continue; }
@@ -62,9 +63,8 @@ impl LoadJob {
             // 実行カウントが最大値を超えている場合はスキップ
             if !self.can_spawn() { continue; }
 
-            let index = *item.index();
-
             // 本のファイル数がインデックスより小さい場合はスキップ
+            let index = *item.index();
             if files.book_len() <= index { continue; }
 
             // 本の画像を取得
@@ -76,11 +76,10 @@ impl LoadJob {
             if !image.is_archive() || !image.is_empty_bytes() { continue; }
 
             // file::Archive を取得
-            let Some(archive) = book.archive() else {
+            let Some(archive) = book.archive().clone() else {
                 log::error!("archive not found.");
                 continue;
             };
-            let archive = Arc::clone(archive);
 
             // 世代トークンを作成
             let token: job::GenToken = job::GenToken {
@@ -103,10 +102,7 @@ impl LoadJob {
             std::thread::spawn(move || {
                 // アーカイブからファイルのバイト列を取得
                 let result = catch_unwind(AssertUnwindSafe(|| {
-                    let mut archive = archive.lock().map_err(|_| {
-                        error::GachoError::lock_poisoned()
-                    })?;
-
+                    // ファイルのバイト列を取得
                     archive.get_bytes(*image.archive_index())
                 }));
 

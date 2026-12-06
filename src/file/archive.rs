@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::fs::File;
 use std::io::{Cursor, Read, BufReader};
+use std::sync::Arc;
 use getset::{Getters, Setters};
 use image::ImageReader;
 
@@ -25,11 +26,11 @@ pub(crate) struct ArchiveFile {
     dimension: egui::Vec2,
 }
 
-#[derive(Getters, Setters)]
+#[derive(Clone, Getters, Setters)]
 #[getset(get = "pub")]
 pub(crate) struct Archive {
-    /// アーカイブ
-    archive: Option<zip::ZipArchive<Cursor<Vec<u8>>>>,
+    /// アーカイブのバイト列
+    bytes: Arc<[u8]> ,
 
     /// アーカイブ内のファイル
     files: Vec<ArchiveFile>,
@@ -44,7 +45,7 @@ impl Archive {
     /// * `return` - アーカイブのインスタンス
     pub(crate) fn new() -> Self {
         Self {
-            archive: None,
+            bytes: Arc::new([]),
             files: Vec::new(),
             len: 0,
         }
@@ -73,7 +74,7 @@ impl Archive {
         })?;
 
         // アーカイブを作成する
-        let mut archive = zip::ZipArchive::new(Cursor::new(buffer)).map_err(|e| {
+        let mut archive = zip::ZipArchive::new(Cursor::new(&buffer)).map_err(|e| {
             error::GachoError::archive_error(
                 format!("Failed to create archive: {}", e),
             )
@@ -130,8 +131,8 @@ impl Archive {
         // ファイルを名前でソートする
         self.sort();
 
-        // アーカイブを保存する
-        self.archive = Some(archive);
+        // アーカイブのバイト列を保存する
+        self.bytes = Arc::from(buffer);
 
         Ok(())
     }
@@ -139,11 +140,14 @@ impl Archive {
     /// アーカイブファイルを取得する
     /// * `index` - アーカイブ内のファイルのインデックス
     /// * `return` - アーカイブから出したバイト列
-    pub fn get_bytes(&mut self, index: usize) -> error::Result<Vec<u8>> {
+    pub fn get_bytes(&self, index: usize) -> error::Result<Vec<u8>> {
         // アーカイブを取得する
-        let archive = self.archive.as_mut().ok_or_else(
-            || error::GachoError::archive_error("archive not loaded")
-        )?;
+        let mut archive = match zip::ZipArchive::new(Cursor::new(Arc::clone(&self.bytes))) {
+            Ok(archive) => archive,
+            Err(e) => return Err(error::GachoError::archive_error(
+                format!("Failed to create archive: {}", e),
+            )),
+        };
 
         // アーカイブからファイルを取得する
         let mut file = archive.by_index(index).map_err(|e| {

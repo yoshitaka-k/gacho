@@ -7,7 +7,6 @@ pub enum GachoError {
     FileNotFound(path::PathBuf, String, u32),
     FileError(String, path::PathBuf, String, u32),
     ArchiveError(String, String, u32),
-    LockPoisoned(String, u32),
     InvalidVersion(String, u32),
     IndexError(usize, String, u32),
     DatabaseError(String, String, u32),
@@ -20,7 +19,6 @@ impl fmt::Display for GachoError {
             GachoError::FileNotFound(p, _, _) => write!(fmt, "File does not exist: {}", p.display()),
             GachoError::FileError(e, p, _, _) => write!(fmt, "File error: {}\n\n{}", e, p.display()),
             GachoError::ArchiveError(e, _, _) => write!(fmt, "Archive error: {}", e),
-            GachoError::LockPoisoned(_, _) => write!(fmt, "Lock poisoned"),
             GachoError::InvalidVersion(_, _) => write!(fmt, "Invalid version"),
             GachoError::IndexError(i, _, _) => write!(fmt, "Index error: {}", i),
             GachoError::DatabaseError(e, _, _) => write!(fmt, "Database error: {}", e),
@@ -35,7 +33,6 @@ impl error::Error for GachoError {
             GachoError::FileNotFound(_, _, _) => None,
             GachoError::FileError(_, _, _, _) => None,
             GachoError::ArchiveError(_, _, _) => None,
-            GachoError::LockPoisoned(_, _) => None,
             GachoError::InvalidVersion(_, _) => None,
             GachoError::IndexError(_, _, _) => None,
             GachoError::DatabaseError(_, _, _) => None,
@@ -97,14 +94,6 @@ impl GachoError {
         Self::ArchiveError(message.into(), file, line)
     }
 
-    /// ロックがポイズンされた
-    /// * `return` - ロックがポイズンされた
-    #[track_caller]
-    pub fn lock_poisoned() -> Self {
-        let (file, line) = Self::caller();
-        Self::LockPoisoned(file, line)
-    }
-
     /// バージョンが不正
     /// * `return` - バージョンが不正
     #[track_caller]
@@ -138,7 +127,6 @@ impl GachoError {
             Self::FileNotFound(_, file, line)
             | Self::FileError(_, _, file, line)
             | Self::ArchiveError(_, file, line)
-            | Self::LockPoisoned(file, line)
             | Self::InvalidVersion(file, line)
             | Self::IndexError(_, file, line)
             | Self::DatabaseError(_, file, line) => (file, *line),
@@ -153,7 +141,6 @@ impl GachoError {
             Self::FileNotFound(_, f, l) => format!("FNF_{}_{}", Self::file_to_code(f), l),
             Self::FileError(_, _, f, l) => format!("FE_{}_{}", Self::file_to_code(f), l),
             Self::ArchiveError(_, f, l) => format!("AE_{}_{}", Self::file_to_code(f), l),
-            Self::LockPoisoned(f, l) => format!("LP_{}_{}", Self::file_to_code(f), l),
             Self::InvalidVersion(f, l) => format!("IVE_{}_{}", Self::file_to_code(f), l),
             Self::IndexError(_, f, l) => format!("IE_{}_{}", Self::file_to_code(f), l),
             Self::DatabaseError(_, f, l) => format!("DBE_{}_{}", Self::file_to_code(f), l),

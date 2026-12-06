@@ -130,6 +130,7 @@ impl OpenFiles {
     pub fn is_page_loaded(&self, index: usize) -> bool {
         let image = self.book.get_image_by_index(index);
         let Some(image) = image else { return false; };
+        // アーカイブでない、またはバイト列が空でない場合は読み込み済み
         !image.is_archive() || !image.is_empty_bytes()
     }
 

@@ -116,6 +116,9 @@ impl Render {
         let pages = self.state.files.current_spread_index(None);
         if pages.is_empty() { return; }
 
+        // 画像読み込みトークンをクリア
+        self.state.load_token.clear_pending();
+
         // 現在のページを読み込む
         for page in pages {
             // ページが読み込み済みかどうか

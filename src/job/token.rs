@@ -60,6 +60,11 @@ impl LoadToken {
         self.items.clear();
     }
 
+    /// 実行していない LoadItem を削除
+    pub fn clear_pending(&mut self) {
+        self.items.retain(|item| item.is_running());
+    }
+
     /// 新しい LoadItem を追加
     /// * `index` - 追加するインデックス
     pub fn push(&mut self, index: usize) {

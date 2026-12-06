@@ -26,14 +26,13 @@ pub(crate) struct ArchiveFile {
     dimension: egui::Vec2,
 }
 
-#[derive(Clone, Getters, Setters)]
-#[getset(get = "pub")]
+#[derive(Clone)]
 pub(crate) struct Archive {
     /// アーカイブのバイト列
     bytes: Arc<[u8]> ,
 
     /// アーカイブ内のファイル
-    files: Vec<ArchiveFile>,
+    files: Arc<[ArchiveFile]>,
 
     /// アーカイブ内のファイル数
     len: usize,
@@ -46,9 +45,15 @@ impl Archive {
     pub(crate) fn new() -> Self {
         Self {
             bytes: Arc::new([]),
-            files: Vec::new(),
+            files: Arc::new([]),
             len: 0,
         }
+    }
+
+    /// アーカイブ内のファイルを取得
+    /// * `return` - アーカイブ内のファイル
+    pub fn files(&self) -> &[ArchiveFile] {
+        &self.files
     }
 
     /// アーカイブを展開する
@@ -82,6 +87,8 @@ impl Archive {
 
         // アーカイブのファイル数を取得する
         self.len = archive.len();
+
+        let mut files = Vec::new();
 
         // アーカイブのファイルを取得する
         // bytes 以外のデータを取得する（bytes はファイルを指定した時に取得する）
@@ -121,12 +128,15 @@ impl Archive {
                 Err(_) => egui::Vec2::ZERO,
             };
 
-            self.files.push(ArchiveFile {
+            files.push(ArchiveFile {
                 index: i,
                 relative_path,
                 dimension,
             });
         }
+
+        // アーカイブ内のファイル情報を保存する
+        self.files = Arc::from(files);
 
         // ファイルを名前でソートする
         self.sort();
@@ -177,7 +187,7 @@ impl Archive {
     /// ファイルを名前でソートする
     fn sort(&mut self) {
         let mut temp_paths = Vec::new();
-        for file in &self.files {
+        for file in self.files.iter() {
             temp_paths.push(file.relative_path.clone());
         }
 
@@ -189,7 +199,7 @@ impl Archive {
             sorted_files.push(file.clone());
         }
 
-        self.files = sorted_files;
+        self.files = sorted_files.into();
     }
 
     /// テキストをデコードする

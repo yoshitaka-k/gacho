@@ -11,7 +11,7 @@ use crate::{error, file};
 // JPEG の巨大 EXIF 用に大きめに設定
 const HEADER_BYTES: u64 = 256 * 1024;
 
-/// アーカイブ内のファイル
+/// アーカイブ内のファイル情報
 #[derive(Clone, Getters, Setters)]
 #[getset(get = "pub")]
 pub(crate) struct ArchiveFile {
@@ -26,16 +26,14 @@ pub(crate) struct ArchiveFile {
     dimension: egui::Vec2,
 }
 
+/// アーカイブ情報を保持する構造体
 #[derive(Clone)]
 pub(crate) struct Archive {
-    /// アーカイブのバイト列
-    bytes: Arc<[u8]> ,
+    /// 読み込み専用の zip:ZipArchive インスタンス
+    archive: Option<zip::ZipArchive<Cursor<Arc<[u8]>>>>,
 
     /// アーカイブ内のファイル
     files: Arc<[ArchiveFile]>,
-
-    /// アーカイブ内のファイル数
-    len: usize,
 }
 
 /// public methods
@@ -44,9 +42,8 @@ impl Archive {
     /// * `return` - アーカイブのインスタンス
     pub(crate) fn new() -> Self {
         Self {
-            bytes: Arc::new([]),
+            archive: None,
             files: Arc::new([]),
-            len: 0,
         }
     }
 
@@ -56,10 +53,9 @@ impl Archive {
         &self.files
     }
 
-    /// アーカイブを展開する
+    /// アーカイブを展開してファイル情報を取得
     ///
-    /// アーカイブ内のファイルの情報（ファイル名、幅・高さ、バイト列）を取得する
-    /// バイト列は画像を表示する際に展開するタイミングで取得するため、ここでは取得しない
+    /// アーカイブ内のファイルの情報（ファイル名、幅・高さ）を集める
     ///
     /// * `path` - アーカイブのパス
     /// * `return` - アーカイブを展開した結果
@@ -78,21 +74,17 @@ impl Archive {
             )
         })?;
 
-        // アーカイブを作成する
-        let mut archive = zip::ZipArchive::new(Cursor::new(&buffer)).map_err(|e| {
-            error::GachoError::archive_error(
+        // zip:ZipArchive のインスタンスを作成する
+        let mut archive = match zip::ZipArchive::new(Cursor::new(Arc::from(buffer))) {
+            Ok(archive) => archive,
+            Err(e) => return Err(error::GachoError::archive_error(
                 format!("Failed to create archive: {}", e),
-            )
-        })?;
+            )),
+        };
 
-        // アーカイブのファイル数を取得する
-        self.len = archive.len();
-
+        // アーカイブ内のファイル情報を集める
         let mut files = Vec::new();
-
-        // アーカイブのファイルを取得する
-        // bytes 以外のデータを取得する（bytes はファイルを指定した時に取得する）
-        for i in 0..self.len {
+        for i in 0..archive.len() {
             let mut file = archive.by_index(i).map_err(|e| {
                 error::GachoError::archive_error(
                     format!("Failed to get file from archive: {}", e),
@@ -104,12 +96,11 @@ impl Archive {
 
             // zipファイル内の相対パス付きファイル名を取得する
             let relative_path = PathBuf::from(self.decode_raw(file.name_raw()));
-            let path = relative_path.clone();
 
             // ファイルが隠しファイルかどうかをチェックする
-            if file::is_hidden_entry(&path) { continue; }
+            if file::is_hidden_entry(&relative_path) { continue; }
             // ファイルが画像でない場合はスキップする
-            if !file::is_image(&path.to_path_buf()) { continue; }
+            if !file::is_image(&relative_path) { continue; }
 
             // アーカイブ内のファイルのヘッダーの HEADER_BYTES 数を取得する
             let mut header = Vec::new();
@@ -128,6 +119,7 @@ impl Archive {
                 Err(_) => egui::Vec2::ZERO,
             };
 
+            // アーカイブ内のファイル情報を控えておく
             files.push(ArchiveFile {
                 index: i,
                 relative_path,
@@ -135,28 +127,24 @@ impl Archive {
             });
         }
 
-        // アーカイブ内のファイル情報を保存する
+        // アーカイブ内のファイル情報を保存
         self.files = Arc::from(files);
 
         // ファイルを名前でソートする
         self.sort();
 
-        // アーカイブのバイト列を保存する
-        self.bytes = Arc::from(buffer);
+        // zip:ZipArchive のインスタンスを保存
+        self.archive = Some(archive);
 
         Ok(())
     }
 
-    /// アーカイブファイルを取得する
+    /// アーカイブ内のファイルのバイト列を取得する
     /// * `index` - アーカイブ内のファイルのインデックス
     /// * `return` - アーカイブから出したバイト列
     pub fn get_bytes(&self, index: usize) -> error::Result<Vec<u8>> {
-        // アーカイブを取得する
-        let mut archive = match zip::ZipArchive::new(Cursor::new(Arc::clone(&self.bytes))) {
-            Ok(archive) => archive,
-            Err(e) => return Err(error::GachoError::archive_error(
-                format!("Failed to create archive: {}", e),
-            )),
+        let Some(mut archive) = self.archive.clone() else {
+            return Err(error::GachoError::archive_error("Archive is not open"));
         };
 
         // アーカイブからファイルを取得する

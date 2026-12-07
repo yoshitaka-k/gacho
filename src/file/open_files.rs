@@ -21,7 +21,7 @@ pub struct OpenFiles {
     ///
     /// 開いている本の情報を管理する
     ///
-    #[getset(get = "pub")]
+    #[getset(get = "pub", get_mut = "pub")]
     book: file::Book,
 
     /// 選択されたファイルのインデックス
@@ -100,6 +100,13 @@ impl OpenFiles {
         self.book.image_ids()
     }
 
+    /// 本の画像を取得
+    /// * `index` - インデックス
+    /// * `return` - 本の画像
+    pub fn book_image_by_index(&self, index: usize) -> Option<&file::Image> {
+        self.book.get_image_by_index(index)
+    }
+
     /// 本のページを取得
     /// * `return` - 本のページ
     pub fn current_page(&self) -> usize {
@@ -143,6 +150,22 @@ impl OpenFiles {
         self.update_page();
     }
 
+    /// 読み込み済みのページを取得
+    /// * `return` - 読み込み済みのページ
+    pub fn preloaded_pages(&self) -> Vec<usize> {
+        let mut pages = Vec::new();
+        for page in self.spreads.iter() {
+            match page {
+                Spread::Single { index } => if self.is_page_loaded(*index) { pages.push(*index); }
+                Spread::Pair { left, right } => {
+                    if self.is_page_loaded(*left) { pages.push(*left); }
+                    if self.is_page_loaded(*right) { pages.push(*right); }
+                }
+            }
+        }
+        pages
+    }
+
     /// 現在のページを取得
     /// * `offset` - オフセット
     /// * `return` - 現在のページ
@@ -173,6 +196,13 @@ impl OpenFiles {
     pub fn current_library_path(&self) -> Option<&PathBuf> {
         let Some(index) = self.volume else { return None; };
         self.library.get(index)
+    }
+
+    /// ページを忘れる
+    /// * `index` - インデックス
+    pub fn forget_image_by_index(&mut self, index: usize) {
+        let Some(image) = self.book.get_image_by_index_mut(index) else { return; };
+        image.clear_bytes();
     }
 
     /// 画面に表示させるページリストを作成

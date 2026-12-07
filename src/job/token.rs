@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use getset::{Getters, Setters, MutGetters};
-use crate::file;
+use crate::{config, file};
 
 /// 世代トークン
 pub(crate) struct GenToken {
@@ -83,21 +83,74 @@ impl LoadToken {
     }
 }
 
-/// 画像読み込みトークンに対象ページを追加
+/// 読み込み済みページのインデックスを取得
+/// * `config` - 設定
 /// * `files` - ファイルのインスタンス
-/// * `load_token` - 画像読み込みトークン
-/// * `offset` - オフセット
-pub(crate) fn push_unloaded_pages(
+/// * `return` - 読み込み済みページのインデックス
+pub(crate) fn keep_indices(
+    config: &config::Config,
     files: &mut file::OpenFiles,
-    load_token: &mut LoadToken,
-    offset: Option<isize>
-) {
-    // ページリストを取得
-    for page in files.current_spread_index(offset) {
-        // ページが読み込み済みかどうか
-        if files.is_page_loaded(page) { continue; }
+) -> Vec<usize> {
+    let mut indices = Vec::new();
 
-        // 画像読み込みトークンに追加
-        load_token.push(page);
+    // 先読みページから読み込み済みページを取得
+    for index in preload_pages(config, files) {
+        if !files.is_page_loaded(index) { continue; }
+
+        indices.push(index);
     }
+
+    indices
+}
+
+/// 未読み込みページのインデックスを取得
+/// * `config` - 設定
+/// * `files` - ファイルのインスタンス
+/// * `return` - 未読み込みページのインデックス
+pub(crate) fn unloaded_pages(
+    config: &config::Config,
+    files: &mut file::OpenFiles,
+) -> Vec<usize> {
+    let mut indices = Vec::new();
+
+    // 先読みページから未読み込みページを取得
+    for index in preload_pages(config, files) {
+        if files.is_page_loaded(index) { continue; }
+
+        indices.push(index);
+    }
+
+    indices
+}
+
+/// 先読みするページのインデックスを取得
+/// * `config` - 設定
+/// * `files` - ファイルのインスタンス
+/// * `return` - 先読みするページのインデックス
+fn preload_pages(
+    config: &config::Config,
+    files: &mut file::OpenFiles,
+) -> Vec<usize> {
+    let mut indices = Vec::new();
+
+    // 現在のページを先読み
+    for index in files.current_spread_index(None) {
+        // 画像読み込みトークンに追加
+        indices.push(index);
+    }
+
+    // 先読みするページ数を取得
+    for i in 1..=*config.preloading() {
+        // 前のページを先読み
+        for index in files.current_spread_index(Some(i as isize)) {
+            indices.push(index);
+        }
+
+        // 後のページを先読み
+        for index in files.current_spread_index(Some(-(i as isize))) {
+            indices.push(index);
+        }
+    }
+
+    indices
 }

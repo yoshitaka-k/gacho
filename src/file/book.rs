@@ -68,6 +68,13 @@ impl Book {
         self.images.get(index)
     }
 
+    /// インデックスからファイルを取得
+    /// * `index` - インデックス
+    /// * `return` - Image のインスタンス
+    pub fn get_image_by_index_mut(&mut self, index: usize) -> Option<&mut file::Image> {
+        self.images.get_mut(index)
+    }
+
     /// インデックスからファイルを設定
     /// * `index` - Images のインデックス（0 ～ len()-1）
     /// * `bytes` - アーカイブから出したバイト列

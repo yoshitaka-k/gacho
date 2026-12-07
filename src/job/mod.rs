@@ -5,6 +5,7 @@ mod image_load;
 
 pub(crate) use token::GenToken;
 pub(crate) use token::LoadToken;
+pub(crate) use token::{keep_indices, unloaded_pages};
 pub(crate) use file_scan::ScanJob as FileScanJob;
 pub(crate) use book_scan::ScanJob as BookScanJob;
 pub(crate) use image_load::LoadJob as ImageLoadJob;

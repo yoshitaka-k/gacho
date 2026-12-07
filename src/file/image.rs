@@ -101,6 +101,25 @@ impl Image {
         })
     }
 
+    /// 画像の URI を取得
+    /// * `return` - 画像の URI
+    pub fn uri(&self) -> String {
+        if self.is_archive() {
+            format!("bytes://{}/{}/{}",
+                self.path().display(),
+                self.id(),
+                self.file_name(),
+            )
+        } else {
+            format!("file://{}", self.path().display())
+        }
+    }
+
+    /// ファイルのバイト列をクリア
+    pub fn clear_bytes(&mut self) {
+        self.bytes = Arc::new([]);
+    }
+
     /// ファイル名を取得
     /// * `return` - ファイル名
     pub fn file_name(&self) -> std::borrow::Cow<'_, str> {

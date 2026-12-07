@@ -1,6 +1,7 @@
 //! アーカイブ内の画像バイト列を取得するジョブ
 
 use std::sync::{mpsc, Arc};
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use crate::{config, job, file};
@@ -58,16 +59,10 @@ impl LoadJob {
         // 画像読み込みトークンをクリア
         load_token.clear_pending();
 
-        // 現在のページリストを読み込み要求
-        job::token::push_unloaded_pages(files, load_token, None);
-
-        // 先読み処理
-        for i in 1..=*config.preloading() {
-            // 前のページを先読み
-            job::token::push_unloaded_pages(files, load_token, Some(i as isize));
-
-            // 後のページを先読み
-            job::token::push_unloaded_pages(files, load_token, Some(-(i as isize)));
+        // 先読みする画像の候補を取得
+        let indices = job::unloaded_pages(config, files);
+        for index in indices {
+            load_token.push(index);
         }
 
         // 画像読み込みジョブを実行
@@ -76,6 +71,42 @@ impl LoadJob {
             files,
             load_token,
         );
+    }
+
+    /// 画像を忘れる
+    /// * `config` - 設定
+    /// * `files` - ファイルのインスタンス
+    pub fn forget(&self,
+        config: &config::Config,
+        files: &mut file::OpenFiles,
+    ) {
+        let mut forget_indices: HashSet<usize> = HashSet::new();
+
+        // 忘れる画像の候補を取得
+        let loaded_indices = files.preloaded_pages()
+            .into_iter()
+            .collect::<HashSet<usize>>();
+
+        // 残す画像の候補を取得
+        let keep_indices = job::keep_indices(config, files)
+            .into_iter()
+            .collect::<HashSet<usize>>();
+
+        // 忘れる画像から残す画像候補を省く
+        forget_indices.extend(loaded_indices.difference(&keep_indices));
+
+        // 忘れるページを処理
+        for index in forget_indices {
+            let Some(image) = files.book_image_by_index(index) else {
+                continue;
+            };
+
+            // egui の画像を忘れる
+            self.ctx.forget_image(&image.uri());
+
+            // ファイルのバイト列を忘れる
+            files.forget_image_by_index(index);
+        }
     }
 
     /// ジョブを実行

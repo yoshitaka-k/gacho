@@ -214,6 +214,12 @@ impl Render {
         // 最後に読んだページを保存
         if is_save_page {
             self.save_last_page();
+
+            // 画像を忘れる
+            self.job.image_load_job.forget(
+                &self.state.config,
+                &mut self.state.files,
+            );
         }
     }
 

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use getset::{Getters, Setters, MutGetters};
+use crate::file;
 
 /// 世代トークン
 pub(crate) struct GenToken {
@@ -79,5 +80,24 @@ impl LoadToken {
     /// * `index` - 削除するインデックス
     pub fn remove(&mut self, index: usize) {
         self.items.retain(|item| *item.index() != index);
+    }
+}
+
+/// 画像読み込みトークンに対象ページを追加
+/// * `files` - ファイルのインスタンス
+/// * `load_token` - 画像読み込みトークン
+/// * `offset` - オフセット
+pub(crate) fn push_unloaded_pages(
+    files: &mut file::OpenFiles,
+    load_token: &mut LoadToken,
+    offset: Option<isize>
+) {
+    // ページリストを取得
+    for page in files.current_spread_index(offset) {
+        // ページが読み込み済みかどうか
+        if files.is_page_loaded(page) { continue; }
+
+        // 画像読み込みトークンに追加
+        load_token.push(page);
     }
 }

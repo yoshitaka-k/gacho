@@ -3,7 +3,7 @@
 use std::sync::{mpsc, Arc};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use crate::{file, job};
+use crate::{state, job, file};
 
 /// ジョブの世代の初期値
 const GENERATION_INIT: u64 = 0;
@@ -44,6 +44,32 @@ impl LoadJob {
             generation: Arc::new(AtomicU64::new(GENERATION_INIT)),
             running_count: Arc::new(AtomicU64::new(0)),
         }
+    }
+
+    /// 画像読み込みジョブを実行するための要求を準備
+    /// * `state` - アプリケーションの状態
+    pub fn request(&mut self, state: &mut state::State) {
+        // 画像読み込みトークンをクリア
+        state.load_token.clear_pending();
+
+        // 現在のページリストを読み込み要求
+        job::token::push_unloaded_pages(&mut state.files, &mut state.load_token, None);
+
+        // 先読み処理
+        for i in 1..=*state.config.preloading() {
+            // 前のページを先読み
+            job::token::push_unloaded_pages(&mut state.files, &mut state.load_token, Some(i as isize));
+
+            // 後のページを先読み
+            job::token::push_unloaded_pages(&mut state.files, &mut state.load_token, Some(-(i as isize)));
+        }
+
+        // 画像読み込みジョブを実行
+        self.run(
+            *state.config.concurrent(),
+            &mut state.files,
+            &mut state.load_token,
+        );
     }
 
     /// ジョブを実行

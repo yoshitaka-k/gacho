@@ -91,8 +91,8 @@ impl eframe::App for Render {
         // OS から渡されたファイルを処理
         self.open_from_os();
 
-        // 画像読み込みジョブを実行
-        self.load_images();
+        // 画像読み込みを要求
+        self.job.image_load_job.request(&mut self.state);
 
         // 入力イベントを処理
         self.input_events(ui);
@@ -111,54 +111,6 @@ impl eframe::App for Render {
 
 /// private methods
 impl Render {
-    fn load_images(&mut self) {
-        // 現在のページを取得
-        let pages = self.state.files.current_spread_index(None);
-        if pages.is_empty() { return; }
-
-        // 画像読み込みトークンをクリア
-        self.state.load_token.clear_pending();
-
-        // 現在のページを読み込む
-        for page in pages {
-            // ページが読み込み済みかどうか
-            if self.state.files.is_page_loaded(page) { continue; }
-
-            // 画像読み込みトークンに追加
-            self.state.load_token.push(page);
-        }
-
-        // 先読み処理
-        for i in 1..=*self.state.config.preloading() {
-            // 前のページリストを取得
-            let pages = self.state.files.current_spread_index(Some(i as isize));
-            if pages.is_empty() { continue; }
-
-            // 前のページを先読み
-            for page in pages {
-                if self.state.files.is_page_loaded(page) { continue; }
-                self.state.load_token.push(page);
-            }
-
-            // 後のページリストを取得
-            let pages = self.state.files.current_spread_index(Some(-(i as isize)));
-            if pages.is_empty() { continue; }
-
-            // 後のページを先読み
-            for page in pages {
-                if self.state.files.is_page_loaded(page) { continue; }
-                self.state.load_token.push(page);
-            }
-        }
-
-        // 画像読み込みジョブを実行
-        self.job.image_load_job.run(
-            *self.state.config.concurrent(),
-            &mut self.state.files,
-            &mut self.state.load_token,
-        );
-    }
-
     /// ジョブ結果を取得
     fn job_results(&mut self) {
         // 本のスキャンジョブ結果を取得

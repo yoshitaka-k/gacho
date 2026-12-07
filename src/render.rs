@@ -92,7 +92,11 @@ impl eframe::App for Render {
         self.open_from_os();
 
         // 画像読み込みを要求
-        self.job.image_load_job.request(&mut self.state);
+        self.job.image_load_job.request(
+            &self.state.config,
+            &mut self.state.files,
+            &mut self.state.load_token,
+        );
 
         // 入力イベントを処理
         self.input_events(ui);

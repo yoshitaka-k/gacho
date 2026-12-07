@@ -504,7 +504,7 @@ impl OpenFiles {
     /// 表示する（表示予定のも）のページのコマ番号（インデックス）を計算
     /// * `offset` - オフセット
     /// * `return` - 表示する（表示予定のも）ページのインデックス
-    fn calc_current_index(&mut self, offset: Option<isize>) -> Option<usize> {
+    fn calc_current_index(&self, offset: Option<isize>) -> Option<usize> {
         // 現在のページリストのインデックスを取得
         let Some(mut current_index) = self.current_spread else {
             return None;

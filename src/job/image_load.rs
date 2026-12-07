@@ -49,7 +49,7 @@ impl LoadJob {
     /// ジョブを実行
     /// * `concurrent` - 並行処理数
     /// * `files` - ファイルのインスタンス
-    /// * `index` - ファイルのインデックス
+    /// * `load_token` - 画像読み込みトークン
     pub fn run(&mut self,
         concurrent: usize,
         files: &mut file::OpenFiles,
@@ -156,7 +156,6 @@ impl LoadJob {
             load_token.remove(index);
         }
     }
-
 
     /// ジョブ結果を受信
     /// * `files` - ファイルのインスタンス

@@ -94,6 +94,12 @@ impl OpenFiles {
         self.book.is_empty()
     }
 
+    /// 本の画像を取得
+    /// * `return` - 本の画像
+    pub fn book_images(&self) -> &Vec<file::Image> {
+        self.book.images()
+    }
+
     /// 本の画像のIDを取得
     /// * `return` - 本の画像の ID ベクター
     pub fn book_image_ids(&self) -> Vec<u64> {
@@ -404,12 +410,19 @@ impl OpenFiles {
         config: &config::Config,
         result: job::FileScanResult,
         token: &mut job::LoadToken,
+        book_scan_job: &mut job::BookScanJob,
         image_load_job: &mut job::ImageLoadJob,
     ) {
         match result {
             job::FileScanResult::Found { library, volume, book, page } => {
+                // 本読み込みジョブを停止
+                book_scan_job.stop_running();
+
                 // 画像読み込みジョブを停止
                 image_load_job.stop_running();
+
+                // コンテキストの画像を忘れる
+                image_load_job.forget_all(self);
 
                 // 画像読み込みトークンをクリア
                 token.clear();
@@ -442,6 +455,9 @@ impl OpenFiles {
             job::BookScanResult::Found { book, page } => {
                 // 画像読み込みジョブを停止
                 image_load_job.stop_running();
+
+                // コンテキストの画像を忘れる
+                image_load_job.forget_all(self);
 
                 // 画像読み込みトークンをクリア
                 token.clear();

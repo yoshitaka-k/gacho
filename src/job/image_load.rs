@@ -109,6 +109,13 @@ impl LoadJob {
         }
     }
 
+    /// コンテキストの画像を忘れる
+    pub fn forget_all(&self, files: &file::OpenFiles) {
+        for image in files.book_images() {
+            self.ctx.forget_image(&image.uri());
+        }
+    }
+
     /// ジョブを実行
     /// * `concurrent` - 並行処理数
     /// * `files` - ファイルのインスタンス

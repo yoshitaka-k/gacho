@@ -129,6 +129,7 @@ impl ScanJob {
     /// * `image_load_job` - 画像読み込みジョブ
     pub fn result(&self,
         state: &mut state::State,
+        book_scan_job: &mut job::BookScanJob,
         image_load_job: &mut job::ImageLoadJob,
     ) {
         // ジョブ結果を受信
@@ -140,6 +141,7 @@ impl ScanJob {
                 &state.config,
                 result,
                 &mut state.load_token,
+                book_scan_job,
                 image_load_job,
             );
         }

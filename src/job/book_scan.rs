@@ -116,4 +116,10 @@ impl ScanJob {
             );
         }
     }
+
+    /// ジョブをキャンセル
+    pub fn stop_running(&self) {
+        // ジョブ実行世代を更新
+        self.generation.fetch_add(GENERATION_STEP, Ordering::Relaxed);
+    }
 }

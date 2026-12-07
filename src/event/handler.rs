@@ -59,8 +59,7 @@ pub(crate) fn handle(
             button::book_close(
                 &mut state.files,
                 &mut state.load_token,
-                &mut job.file_scan_job,
-                &mut job.image_load_job,
+                job,
             );
             Ok(event::ActionResult::None)
         }
@@ -169,6 +168,9 @@ fn book_move_result(
     is_move: bool,
 ) -> error::Result<bool> {
     if !is_move { return Ok(false); }
+
+    // 本読み込みジョブを停止
+    job.book_scan_job.stop_running();
 
     // 画像読み込みジョブを停止
     job.image_load_job.stop_running();

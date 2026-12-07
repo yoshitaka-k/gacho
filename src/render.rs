@@ -120,6 +120,7 @@ impl Render {
         // 本のスキャンジョブ結果を取得
         self.job.file_scan_job.result(
             &mut self.state,
+            &mut self.job.book_scan_job,
             &mut self.job.image_load_job,
         );
 

@@ -5,20 +5,19 @@ use crate::{file, error, job};
 
 /// 本の情報
 #[derive(Getters, MutGetters, Setters)]
+#[getset(get = "pub")]
 pub struct Book {
     /// ファイル一覧
     images: Vec<file::Image>,
 
     /// アーカイブ
-    #[getset(get = "pub")]
     archive: Option<file::Archive>,
 
     /// 本の名前
-    #[getset(get = "pub", set = "pub")]
+    #[getset(set = "pub")]
     title: String,
 
     /// パス
-    #[getset(get = "pub")]
     path: PathBuf,
 }
 
@@ -141,32 +140,9 @@ impl Book {
         if temp_paths.is_empty() { return Ok(false); }
 
         // 本を作成
-        self.make_book(&mut temp_paths, token, &path, base_dir)?;
+        self.make_book(token, &path, base_dir, &mut temp_paths)?;
 
         Ok(true)
-    }
-
-    /// 本構造体に入れる画像ファイル情報を新規作成
-    /// * `path` - ドロップされたファイルのパス
-    /// * `base_dir` - ドロップされたパスの親（相対パスの基準）
-    /// * `return` - 結果
-    pub fn image_new(&mut self,
-        path: &Path,
-        base_dir: &Path,
-    ) -> error::Result<()> {
-        // 相対パスを取得
-        let relative_path = path.strip_prefix(base_dir)
-            .unwrap_or(&path)
-            .to_path_buf();
-
-        // ファイルがアーカイブかどうかを判断
-        if file::is_image(&path) {
-            self.image_new_image(path, &relative_path)?;
-        } else if file::is_archive(&path) {
-            self.image_new_archive(path)?;
-        }
-
-        Ok(())
     }
 }
 
@@ -198,16 +174,16 @@ impl Book {
     }
 
     /// 本を作成
-    /// * `temp_paths` - ファイルのパス
     /// * `token` - 世代トークン
     /// * `path` - ドロップされたファイルのパス
     /// * `base_dir` - ドロップされたパスの親（相対パスの基準）
+    /// * `temp_paths` - ファイルのパス
     /// * `return` - 結果
     fn make_book(&mut self,
-        temp_paths: &mut Vec<PathBuf>,
         token: &job::GenToken,
         path: &Path,
         base_dir: &Path,
+        temp_paths: &mut Vec<PathBuf>,
     ) -> error::Result<bool> {
         // 画像から開いたときは画像だけ、それ以外でアーカイブがあれば先頭の1冊だけ
         let prefer_archive = !file::is_image(&path)
@@ -227,15 +203,18 @@ impl Book {
                 self.title = self.extract_book_title(&title);
 
                 // Image を作成
-                self.image_new(&temp, &base_dir)?;
+                self.image_new(token, &temp, &base_dir)?;
                 break;
             }
 
             // 画像の場合は、画像が来るまで処理を続ける
             if !file::is_image(&temp) { continue; }
 
+            // キャンセルされた場合は処理を中断
+            if token.is_canceled() { return Ok(false); }
+
             // Image を作成
-            self.image_new(&temp, &base_dir)?;
+            self.image_new(token, &temp, &base_dir)?;
         }
 
         Ok(true)
@@ -346,6 +325,33 @@ impl Book {
                     base_dir
                 )?;
             }
+        }
+
+        Ok(())
+    }
+
+    /// 本構造体に入れる画像ファイル情報を新規作成
+    /// * `path` - ドロップされたファイルのパス
+    /// * `base_dir` - ドロップされたパスの親（相対パスの基準）
+    /// * `return` - 結果
+    fn image_new(&mut self,
+        token: &job::GenToken,
+        path: &Path,
+        base_dir: &Path,
+    ) -> error::Result<()> {
+        // 相対パスを取得
+        let relative_path = path.strip_prefix(base_dir)
+            .unwrap_or(&path)
+            .to_path_buf();
+
+        // キャンセルされた場合は処理を中断
+        if token.is_canceled() { return Ok(()); }
+
+        // ファイルがアーカイブかどうかを判断
+        if file::is_image(&path) {
+            self.image_new_image(path, &relative_path)?;
+        } else if file::is_archive(&path) {
+            self.image_new_archive(path)?;
         }
 
         Ok(())

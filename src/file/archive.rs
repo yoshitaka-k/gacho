@@ -127,11 +127,11 @@ impl Archive {
             });
         }
 
+        // ファイルを名前でソートする
+        files.sort_by(|a, b| file::cmp_paths(&a.relative_path, &b.relative_path));
+
         // アーカイブ内のファイル情報を保存
         self.files = Arc::from(files);
-
-        // ファイルを名前でソートする
-        self.sort();
 
         // zip:ZipArchive のインスタンスを保存
         self.archive = Some(archive);
@@ -172,24 +172,6 @@ impl Archive {
 
 /// private methods
 impl Archive {
-    /// ファイルを名前でソートする
-    fn sort(&mut self) {
-        let mut temp_paths = Vec::new();
-        for file in self.files.iter() {
-            temp_paths.push(file.relative_path.clone());
-        }
-
-        let sorted_paths = file::sort_path(&temp_paths);
-
-        let mut sorted_files: Vec<ArchiveFile> = Vec::new();
-        for path in &sorted_paths {
-            let file = self.files.iter().find(|f| f.relative_path == *path).unwrap();
-            sorted_files.push(file.clone());
-        }
-
-        self.files = sorted_files.into();
-    }
-
     /// テキストをデコードする
     /// * `raw` - デコードするテキストのバイト列
     /// * `return` - デコードしたテキスト

@@ -85,22 +85,32 @@ pub(crate) fn is_hidden_entry(path: &Path) -> bool {
 }
 
 /// パスをソートする
+///
+/// 自然順で並び替える
+/// 全角 ASCII（U+FF01〜U+FF5E）を半角へ揃えてから比べる。Finder と Windows は幅の違いを無視する。
+///
 /// * `path` - パスのベクター
 /// * `return` - ソートされたパスのベクター
 pub(crate) fn sort_path(paths: &Vec<PathBuf>) -> Vec<PathBuf> {
     let mut temp_paths = paths.clone();
     // パスで並び替え
-    temp_paths.sort_by(|a, b| {
-        cmp_natural(&a.to_string_lossy(), &b.to_string_lossy()).then(a.cmp(b))
-    });
+    temp_paths.sort_by(cmp_paths);
     temp_paths
+}
+
+/// パスを自然順で比較
+/// * `a` - 比較するパス
+/// * `b` - 比較するパス
+/// * `return` - 比較結果
+pub(crate) fn cmp_paths(a: &PathBuf, b: &PathBuf) -> std::cmp::Ordering {
+    cmp_natural(&a.to_string_lossy(), &b.to_string_lossy()).then(a.cmp(b))
 }
 
 /// 自然順で比較
 /// * `a` - 比較する文字列
 /// * `b` - 比較する文字列
 /// * `return` - 比較結果
-pub(crate) fn cmp_natural(a: &str, b: &str) -> std::cmp::Ordering {
+fn cmp_natural(a: &str, b: &str) -> std::cmp::Ordering {
     // 全角 ASCII を半角に揃えてから比べる。Finder と Windows は幅の違いを無視する。
     let mut a = a.chars().map(fold_fullwidth_ascii).peekable();
     let mut b = b.chars().map(fold_fullwidth_ascii).peekable();

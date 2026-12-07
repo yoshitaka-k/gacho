@@ -47,7 +47,9 @@ impl LoadJob {
     }
 
     /// 画像読み込みジョブを実行するための要求を準備
-    /// * `state` - アプリケーションの状態
+    /// * `config` - 設定
+    /// * `files` - ファイルのインスタンス
+    /// * `load_token` - 画像読み込みトークン
     pub fn request(&mut self,
         config: &config::Config,
         files: &mut file::OpenFiles,

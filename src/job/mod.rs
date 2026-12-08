@@ -5,7 +5,7 @@ mod image_load;
 
 pub(crate) use token::GenToken;
 pub(crate) use token::LoadToken;
-pub(crate) use token::{keep_indices, unloaded_pages};
+pub(crate) use token::{keep_indices, unloaded_indices};
 pub(crate) use file_scan::ScanJob as FileScanJob;
 pub(crate) use book_scan::ScanJob as BookScanJob;
 pub(crate) use image_load::LoadJob as ImageLoadJob;
@@ -21,7 +21,7 @@ pub(crate) enum FileScanResult {
         library: file::Library,
         volume: Option<usize>,
         book: file::Book,
-        page: Option<usize>,
+        index: Option<usize>,
     },
     Failed { path: PathBuf, error: String },
 }
@@ -30,7 +30,7 @@ pub(crate) enum FileScanResult {
 /// * `Found` - 本インスタンスと、開くページインデックス
 /// * `Failed` - 本が見つからなかった
 pub(crate) enum BookScanResult {
-    Found { book: file::Book, page: Option<usize> },
+    Found { book: file::Book, index: Option<usize> },
     Failed { path: PathBuf, error: String },
 }
 

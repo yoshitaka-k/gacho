@@ -94,8 +94,8 @@ pub(crate) fn keep_indices(
     let mut indices = Vec::new();
 
     // 先読みページから読み込み済みページを取得
-    for index in preload_pages(config, files) {
-        if !files.is_page_loaded(index) { continue; }
+    for index in preload_indices(config, files) {
+        if !files.is_index_loaded(index) { continue; }
 
         indices.push(index);
     }
@@ -107,15 +107,15 @@ pub(crate) fn keep_indices(
 /// * `config` - 設定
 /// * `files` - ファイルのインスタンス
 /// * `return` - 未読み込みページのインデックス
-pub(crate) fn unloaded_pages(
+pub(crate) fn unloaded_indices(
     config: &config::Config,
     files: &mut file::OpenFiles,
 ) -> Vec<usize> {
     let mut indices = Vec::new();
 
     // 先読みページから未読み込みページを取得
-    for index in preload_pages(config, files) {
-        if files.is_page_loaded(index) { continue; }
+    for index in preload_indices(config, files) {
+        if files.is_index_loaded(index) { continue; }
 
         indices.push(index);
     }
@@ -127,7 +127,7 @@ pub(crate) fn unloaded_pages(
 /// * `config` - 設定
 /// * `files` - ファイルのインスタンス
 /// * `return` - 先読みするページのインデックス
-fn preload_pages(
+fn preload_indices(
     config: &config::Config,
     files: &mut file::OpenFiles,
 ) -> Vec<usize> {

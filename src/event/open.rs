@@ -120,14 +120,14 @@ fn open_path(
     };
 
     // 最後に読んだページを取得
-    let books_last_page = if is_open_last_page {
+    let books_last_index = if is_open_last_page {
         book_model.get_all()?
     } else {
         Vec::<(PathBuf, usize)>::new()
     };
 
     // ファイルを追加
-    file_scan_job.run(path, books_last_page);
+    file_scan_job.run(path, books_last_index);
 
     Ok(true)
 }

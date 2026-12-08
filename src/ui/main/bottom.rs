@@ -19,7 +19,7 @@ pub(crate) fn view(
 
     // ファイルのIDリストと選択されたファイルを取得
     let all_images_ids = files.book_image_ids();
-    let selected_images = files.page_images(None).unwrap_or(vec![]);
+    let selected_images = files.spread_images(None).unwrap_or(vec![]);
 
     // ページャーとファイル名を生成
     let mut pagers = vec![];
@@ -60,7 +60,7 @@ pub(crate) fn view(
             },
             |ui| {
                 // 右端のページボタン
-                let hover_text = main::PageLabel::rightmost(config.read_from(), files.is_current_pages(), files.is_current_books());
+                let hover_text = main::PageLabel::rightmost(config.read_from(), files.is_current_indices(), files.is_current_books());
                 let rightmost_button_image = egui::Image::new(svg::LAST_PAGE)
                     .tint(icon_color);
                 if ui.add_enabled_ui(!files.book_is_empty(), |ui| {
@@ -71,7 +71,7 @@ pub(crate) fn view(
                 }
 
                 // 右矢印のファイルボタン
-                let hover_text = main::PageLabel::right(config.read_from(), files.is_current_pages(), files.is_current_books());
+                let hover_text = main::PageLabel::right(config.read_from(), files.is_current_indices(), files.is_current_books());
                 let right_button_image = egui::Image::new(svg::KEYBOARD_ARROW_RIGHT)
                     .tint(icon_color);
                 if ui.add_enabled_ui(!files.book_is_empty(), |ui| {
@@ -82,7 +82,7 @@ pub(crate) fn view(
                 }
 
                 // 左矢印のファイルボタン
-                let hover_text = main::PageLabel::left(config.read_from(), files.is_current_pages(), files.is_current_books());
+                let hover_text = main::PageLabel::left(config.read_from(), files.is_current_indices(), files.is_current_books());
                 let left_button_image = egui::Image::new(svg::KEYBOARD_ARROW_LEFT)
                     .tint(icon_color);
                 if ui.add_enabled_ui(!files.book_is_empty(), |ui| {
@@ -93,7 +93,7 @@ pub(crate) fn view(
                 }
 
                 // 左端のページボタン
-                let hover_text = main::PageLabel::leftmost(config.read_from(), files.is_current_pages(), files.is_current_books());
+                let hover_text = main::PageLabel::leftmost(config.read_from(), files.is_current_indices(), files.is_current_books());
                 let leftmost_button_image = egui::Image::new(svg::FIRST_PAGE)
                     .tint(icon_color);
                 if ui.add_enabled_ui(!files.book_is_empty(), |ui| {

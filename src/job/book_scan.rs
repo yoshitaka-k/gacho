@@ -44,9 +44,10 @@ impl ScanJob {
 
     /// ジョブを実行
     /// * `path` - ファイルパス
+    /// * `last_index` - 最後に読んだインデックス
     pub fn run(&self,
         path: PathBuf,
-        last_page: Option<usize>
+        last_index: Option<usize>
     ) {
         // 世代トークンを作成
         let token: job::GenToken = job::GenToken {
@@ -81,7 +82,7 @@ impl ScanJob {
             } else {
                 job::BookScanResult::Found {
                     book,
-                    page: last_page,
+                    index: last_index,
                 }
             };
 

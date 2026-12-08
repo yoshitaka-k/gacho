@@ -45,10 +45,10 @@ impl ScanJob {
 
     /// ジョブを実行
     /// * `path` - ファイルパス
-    /// * `books_last_page` - 最後に読んだページ
+    /// * `books_last_index` - 最後に読んだページインデックス
     pub fn run(&self,
         path: PathBuf,
-        books_last_page: Vec<(PathBuf, usize)>
+        books_last_index: Vec<(PathBuf, usize)>
     ) {
         // 世代トークンを作成
         let token: job::GenToken = job::GenToken {
@@ -87,10 +87,10 @@ impl ScanJob {
             let volume = library.get_index_by_path(book.path());
 
             // ファイルが画像かどうかを判断
-            let page = if file::is_image(&path) {
+            let index = if file::is_image(&path) {
                 book.get_index_by_filename(&file_name.to_string())
             } else {
-                books_last_page.iter().find(|(p, _)| p == book.path()).map(|(_, p)| p).copied()
+                books_last_index.iter().find(|(p, _)| p == book.path()).map(|(_, p)| p).copied()
             };
 
             // ジョブ結果を作成
@@ -109,7 +109,7 @@ impl ScanJob {
                     library,
                     volume,
                     book,
-                    page,
+                    index,
                 }
             };
 

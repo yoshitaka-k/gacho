@@ -214,7 +214,7 @@ impl Render {
 
         // 最後に読んだページを保存
         if is_save_page {
-            self.save_last_page();
+            self.save_last_index();
 
             // 画像を忘れる
             self.job.image_load_job.forget(
@@ -234,7 +234,7 @@ impl Render {
         match result {
             Ok(true) => {
                 // 最後に読んだページを保存
-                self.save_last_page();
+                self.save_last_index();
 
                 // 画像読み込みトークンをクリア
                 self.state.load_token.clear();
@@ -251,14 +251,14 @@ impl Render {
     }
 
     /// sqlite に最後に読んだページを保存
-    fn save_last_page(&mut self) {
+    fn save_last_index(&mut self) {
         if !*self.state.config.remembered_last_page() {
             return;
         }
 
         let path = self.state.files.book_path();
-        let page = self.state.files.current_page();
-        if let Err(e) = self.book_model.save_last_page(&path, page) {
+        let index = self.state.files.current_index();
+        if let Err(e) = self.book_model.save_last_index(&path, index) {
             self.state.error_token.show(e);
         }
     }

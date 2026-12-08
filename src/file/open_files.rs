@@ -3,7 +3,8 @@ use getset::{Getters, MutGetters, Setters};
 
 use crate::{config, file, error, job};
 
-const DEFAULT_PAGE: usize = 0;
+/// ページのデフォルトのインデックス
+const DEFAULT_INDEX: usize = 0;
 
 /// 画面に表示するページの種類
 #[derive(Clone, Copy)]
@@ -26,7 +27,7 @@ pub struct OpenFiles {
 
     /// 選択されたファイルのインデックス
     #[getset(get = "pub", set = "pub")]
-    page: Option<usize>,
+    index: Option<usize>,
 
     /// 画面に表示させるページリスト
     spreads: Vec<Spread>,
@@ -52,7 +53,7 @@ impl OpenFiles {
     pub fn new() -> Self {
         Self {
             book: file::Book::new(),
-            page: None,
+            index: None,
             spreads: vec![],
             current_spread: None,
             library: file::Library::new(),
@@ -63,7 +64,7 @@ impl OpenFiles {
     /// ファイルをクリア
     pub fn clear(&mut self) {
         self.book.clear();
-        self.page = None;
+        self.index = None;
         self.spreads.clear();
         self.current_spread = None;
         self.library.clear();
@@ -113,10 +114,10 @@ impl OpenFiles {
         self.book.get_image_by_index(index)
     }
 
-    /// 本のページを取得
-    /// * `return` - 本のページ
-    pub fn current_page(&self) -> usize {
-        self.page.unwrap_or(DEFAULT_PAGE)
+    /// 本のインデックスを取得
+    /// * `return` - 本のインデックス
+    pub fn current_index(&self) -> usize {
+        self.index.unwrap_or(DEFAULT_INDEX)
     }
 
     /// ページリストの長さを取得
@@ -126,9 +127,9 @@ impl OpenFiles {
     }
 
     /// 現在のページの状態を取得
-    /// * `return` - 現在のページの状態（前後にページがあるかどうか）
-    pub fn is_current_pages(&self) -> (bool, bool) {
-        (self.is_first_page(), self.is_last_page())
+    /// * `return` - 現在のインデックスの状態（前後にインデックスがあるかどうか）
+    pub fn is_current_indices(&self) -> (bool, bool) {
+        (self.is_first_index(), self.is_last_index())
     }
 
     /// 現在の本の状態を取得
@@ -140,7 +141,7 @@ impl OpenFiles {
     /// ページが読み込み済みかどうか
     /// * `index` - インデックス
     /// * `return` - ページが読み込み済みかどうか
-    pub fn is_page_loaded(&self, index: usize) -> bool {
+    pub fn is_index_loaded(&self, index: usize) -> bool {
         let image = self.book.get_image_by_index(index);
         let Some(image) = image else { return false; };
         // アーカイブでない、またはバイト列が空でない場合は読み込み済み
@@ -153,23 +154,23 @@ impl OpenFiles {
         self.current_spread = Some(index);
 
         // ページを更新
-        self.update_page();
+        self.update_index();
     }
 
     /// 読み込み済みのページを取得
     /// * `return` - 読み込み済みのページ
-    pub fn preloaded_pages(&self) -> Vec<usize> {
-        let mut pages = Vec::new();
-        for page in self.spreads.iter() {
-            match page {
-                Spread::Single { index } => if self.is_page_loaded(*index) { pages.push(*index); }
+    pub fn preloaded_indices(&self) -> Vec<usize> {
+        let mut indices = Vec::new();
+        for index in self.spreads.iter() {
+            match index {
+                Spread::Single { index } => if self.is_index_loaded(*index) { indices.push(*index); }
                 Spread::Pair { left, right } => {
-                    if self.is_page_loaded(*left) { pages.push(*left); }
-                    if self.is_page_loaded(*right) { pages.push(*right); }
+                    if self.is_index_loaded(*left) { indices.push(*left); }
+                    if self.is_index_loaded(*right) { indices.push(*right); }
                 }
             }
         }
-        pages
+        indices
     }
 
     /// 現在のページを取得
@@ -219,51 +220,51 @@ impl OpenFiles {
         page_layout: config::PageLayout,
     ) {
         self.spreads.clear();
-        let mut page_index = 0;
+        let mut index = 0;
 
         // 表紙（0ページ目）を単独表示
         if !self.book.is_empty() && matches!(cover_layout, config::CoverLayout::Single) {
             self.spreads.push(Spread::Single { index: 0 });
-            page_index += 1;
+            index += 1;
         }
 
-        while page_index < self.book.len() {
-            let image = self.book.get_image_by_index(page_index);
+        while index < self.book.len() {
+            let image = self.book.get_image_by_index(index);
             let Some(image) = image else {
-                page_index += 1;
+                index += 1;
                 continue;
             };
 
             // 単一ページで表示
             if matches!(page_layout, config::PageLayout::Single) {
-                self.spreads.push(Spread::Single { index: page_index });
-                page_index += 1;
+                self.spreads.push(Spread::Single { index: index });
+                index += 1;
                 continue;
             }
 
             // 横長の場合は単一ページで表示
             if image.is_landscape() {
-                self.spreads.push(Spread::Single { index: page_index });
-                page_index += 1;
+                self.spreads.push(Spread::Single { index: index });
+                index += 1;
                 continue;
             }
 
             // 次のページが存在して、次の画像も縦長であれば見開きページで表示
-            if let Some(next_image) = self.book.get_image_by_index(page_index + 1) {
+            if let Some(next_image) = self.book.get_image_by_index(index + 1) {
                 if !next_image.is_landscape() {
                     // デフォルト Right to Left で表示
                     // Left to Right で表示する場合は Render 側で反転させる
-                    let (left, right) = (page_index + 1, page_index);
+                    let (left, right) = (index + 1, index);
 
                     self.spreads.push(Spread::Pair { left, right });
-                    page_index += 2;
+                    index += 2;
                     continue;
                 }
             }
 
             // 次の画像がない、または次の画像が横長の場合は単一ページで表示
-            self.spreads.push(Spread::Single { index: page_index });
-            page_index += 1;
+            self.spreads.push(Spread::Single { index: index });
+            index += 1;
         }
 
         // ページインデックスから現在のページリストのインデックスを取得
@@ -271,19 +272,19 @@ impl OpenFiles {
             None
         } else {
             Some(
-                self.page.and_then(|page| self.current_by_page(page))
-                    .unwrap_or(DEFAULT_PAGE)
+                self.index.and_then(|index| self.current_by_index(index))
+                    .unwrap_or(DEFAULT_INDEX)
             )
         };
 
         // ページを更新
-        self.update_page();
+        self.update_index();
     }
 
-    /// 選択された画像のパスを取得
-    /// * `config` - 設定
+    /// 選択されたページリストの画像のパスを取得
+    /// * `offset` - オフセット
     /// * `return` - 選択された Image ベクター
-    pub fn page_images(&mut self, offset: Option<isize>) -> error::Result<Vec<file::Image>> {
+    pub fn spread_images(&mut self, offset: Option<isize>) -> error::Result<Vec<file::Image>> {
         // 現在のページリストのインデックスを取得
         let Some(current_index) = self.calc_current_index(offset) else {
             return Ok(vec![]);
@@ -326,16 +327,16 @@ impl OpenFiles {
     pub fn left_page(&mut self,
         config: &config::Config
     ) -> error::Result<(Option<usize>, bool)> {
-        let (page, library) = match config.read_from() {
+        let (index, library) = match config.read_from() {
             config::ReadFrom::RightToLeft => {
-                 self.next_page()
+                 self.next_index()
             }
             config::ReadFrom::LeftToRight => {
-                self.prev_page()
+                self.prev_index()
             }
         }?;
 
-        Ok((page, library))
+        Ok((index, library))
     }
 
     /// 右へのインデックス
@@ -347,16 +348,16 @@ impl OpenFiles {
     pub fn right_page(&mut self,
         config: &config::Config
     ) -> error::Result<(Option<usize>, bool)> {
-        let (page, library) = match config.read_from() {
+        let (index, library) = match config.read_from() {
             config::ReadFrom::RightToLeft => {
-                self.prev_page()
+                self.prev_index()
             }
             config::ReadFrom::LeftToRight => {
-                self.next_page()
+                self.next_index()
             }
         }?;
 
-        Ok((page, library))
+        Ok((index, library))
     }
 
     /// 左端のページへのインデックス
@@ -368,16 +369,16 @@ impl OpenFiles {
     pub fn leftmost_page(&mut self,
         config: &config::Config
     ) -> error::Result<(Option<usize>, bool)> {
-        let (page, library) = match config.read_from() {
+        let (index, library) = match config.read_from() {
             config::ReadFrom::RightToLeft => {
-                self.last_page()
+                self.last_index()
             }
             config::ReadFrom::LeftToRight => {
-                self.first_page()
+                self.first_index()
             }
         }?;
 
-        Ok((page, library))
+        Ok((index, library))
     }
 
     /// 右端のページへのインデックス
@@ -389,16 +390,16 @@ impl OpenFiles {
     pub fn rightmost_page(&mut self,
         config: &config::Config
     ) -> error::Result<(Option<usize>, bool)> {
-        let (page, library) = match config.read_from() {
+        let (index, library) = match config.read_from() {
             config::ReadFrom::RightToLeft => {
-                self.first_page()
+                self.first_index()
             }
             config::ReadFrom::LeftToRight => {
-                self.last_page()
+                self.last_index()
             }
         }?;
 
-        Ok((page, library))
+        Ok((index, library))
     }
 
     /// スキャン結果を取得
@@ -414,7 +415,7 @@ impl OpenFiles {
         image_load_job: &mut job::ImageLoadJob,
     ) {
         match result {
-            job::FileScanResult::Found { library, volume, book, page } => {
+            job::FileScanResult::Found { library, volume, book, index } => {
                 // 本読み込みジョブを停止
                 book_scan_job.stop_running();
 
@@ -431,7 +432,7 @@ impl OpenFiles {
                 self.library = library;
                 self.volume = volume;
                 self.book = book;
-                self.page = page;
+                self.index = index;
                 self.build_spreads(*config.cover_layout(), *config.page_layout());
             }
             job::FileScanResult::Failed { path, error } => {
@@ -452,7 +453,7 @@ impl OpenFiles {
         image_load_job: &mut job::ImageLoadJob,
     ) {
         match result {
-            job::BookScanResult::Found { book, page } => {
+            job::BookScanResult::Found { book, index } => {
                 // 画像読み込みジョブを停止
                 image_load_job.stop_running();
 
@@ -464,7 +465,7 @@ impl OpenFiles {
 
                 // 結果を反映
                 self.book = book;
-                self.page = page;
+                self.index = index;
                 self.build_spreads(*config.cover_layout(), *config.page_layout());
             }
             job::BookScanResult::Failed { path, error } => {
@@ -499,16 +500,16 @@ impl OpenFiles {
 
 /// private methods
 impl OpenFiles {
-    /// 最初のページかどうか
-    /// * `return` - 最初のページかどうか
-    fn is_first_page(&self) -> bool {
+    /// 最初のインデックスかどうか
+    /// * `return` - 最初のインデックスかどうか
+    fn is_first_index(&self) -> bool {
         let Some(index) = self.current_spread else { return false; };
         index == 0
     }
 
-    /// 最後のページかどうか
-    /// * `return` - 最後のページかどうか
-    fn is_last_page(&self) -> bool {
+    /// 最後のインデックスかどうか
+    /// * `return` - 最後のインデックスかどうか
+    fn is_last_index(&self) -> bool {
         let Some(index) = self.current_spread else { return false; };
         index >= self.spreads.len().saturating_sub(1)
     }
@@ -538,11 +539,11 @@ impl OpenFiles {
     /// ページから現在のページリストのインデックスを取得
     /// * `page` - ページ
     /// * `return` - 現在のページリストのインデックス
-    fn current_by_page(&self, page: usize) -> Option<usize> {
+    fn current_by_index(&self, index: usize) -> Option<usize> {
         self.spreads.iter().position(|spread| {
             match spread {
-                Spread::Single { index } => *index == page,
-                Spread::Pair { left, right } => *left == page || *right == page,
+                Spread::Single { index: spread_index } => *spread_index == index,
+                Spread::Pair { left, right } => *left == index || *right == index,
             }
         })
     }
@@ -578,79 +579,79 @@ impl OpenFiles {
     }
 
     /// 次のページを取得
-    /// * `return` - 次のページ、次のライブラリを読み込んだかどうか
-    fn next_page(&mut self) -> error::Result<(Option<usize>, bool)> {
-        if self.is_last_page() {
+    /// * `return` - 次のインデックス、次のライブラリを読み込んだかどうか
+    fn next_index(&mut self) -> error::Result<(Option<usize>, bool)> {
+        if self.is_last_index() {
             // 次のライブラリを読み込む
             if self.move_next_library() {
-                return Ok((self.page, true));
+                return Ok((self.index, true));
             }
         } else {
-            if self.page_add() {
-                self.update_page();
+            if self.index_add() {
+                self.update_index();
             }
         }
 
-        Ok((self.page, false))
+        Ok((self.index, false))
     }
 
     /// 前のページを取得
-    /// * `return` - 前のページ、前のライブラリを読み込んだかどうか
-    fn prev_page(&mut self) -> error::Result<(Option<usize>, bool)> {
-        if self.is_first_page() {
+    /// * `return` - 前のインデックス、前のライブラリを読み込んだかどうか
+    fn prev_index(&mut self) -> error::Result<(Option<usize>, bool)> {
+        if self.is_first_index() {
             // 前のライブラリを読み込む
             if self.move_prev_library() {
-                return Ok((self.page, true));
+                return Ok((self.index, true));
             }
         } else {
-            if self.page_subtract() {
-                self.update_page();
+            if self.index_subtract() {
+                self.update_index();
             }
         }
 
-        Ok((self.page, false))
+        Ok((self.index, false))
     }
 
     /// 最後のページを取得
-    /// * `return` - 最後のページ、次のライブラリを読み込んだかどうか
-    fn last_page(&mut self) -> error::Result<(Option<usize>, bool)> {
-        if self.is_last_page() {
+    /// * `return` - 最後のインデックス、次のライブラリを読み込んだかどうか
+    fn last_index(&mut self) -> error::Result<(Option<usize>, bool)> {
+        if self.is_last_index() {
             // 次のライブラリを読み込む
             if self.move_next_library() {
-                return Ok((self.page, true));
+                return Ok((self.index, true));
             }
         } else {
             self.current_spread = Some(self.spreads.len() - 1);
-            self.update_page();
+            self.update_index();
         }
 
-        Ok((self.page, false))
+        Ok((self.index, false))
     }
 
     /// 最初のページを取得
-    /// * `return` - 最初のページ
-    fn first_page(&mut self) -> error::Result<(Option<usize>, bool)> {
-        if self.is_first_page() {
+    /// * `return` - 最初のインデックス
+    fn first_index(&mut self) -> error::Result<(Option<usize>, bool)> {
+        if self.is_first_index() {
             // 前のライブラリを読み込む
             if self.move_prev_library() {
-                return Ok((self.page, true));
+                return Ok((self.index, true));
             }
         } else {
             self.current_spread = Some(0);
-            self.update_page();
+            self.update_index();
         }
 
-        Ok((self.page, false))
+        Ok((self.index, false))
     }
 
     /// ページを更新
     /// * `from` - 読み込み方向
-    fn update_page(&mut self) {
+    fn update_index(&mut self) {
         if !self.spreads.is_empty() {
             let Some(index) = self.current_spread else { return; };
             let Some(spread) = self.spreads.get(index) else { return; };
 
-            self.page = Some(match spread {
+            self.index = Some(match spread {
                 Spread::Single { index } => *index,
                 Spread::Pair { right, .. } => *right,
             });
@@ -701,7 +702,7 @@ impl OpenFiles {
 
     /// 次のファイルを取得
     /// * `offset` - オフセット
-    fn page_add(&mut self) -> bool {
+    fn index_add(&mut self) -> bool {
         if let Some(index) = self.current_spread {
             if index < self.spreads.len() - 1 {
                 self.current_spread = Some(index + 1);
@@ -717,7 +718,7 @@ impl OpenFiles {
 
     /// 前のファイルを取得
     /// * `offset` - オフセット
-    fn page_subtract(&mut self) -> bool {
+    fn index_subtract(&mut self) -> bool {
         if let Some(index) = self.current_spread {
             if index as isize > 0 {
                 self.current_spread = Some(index - 1);

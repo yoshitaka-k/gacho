@@ -183,15 +183,15 @@ fn book_move_result(
         return Ok(false);
     };
 
-    // 最後に読んだページを取得
-    let last_page = if *state.config.open_last_page() {
-        book_model.get_page_by_path(&path)?
+    // 最後に読んだページインデックスを取得
+    let last_index = if *state.config.open_last_page() {
+        book_model.get_index_by_path(&path)?
     } else {
         None
     };
 
     // ジョブを実行
-    job.book_scan_job.run(path.to_path_buf(), last_page);
+    job.book_scan_job.run(path.to_path_buf(), last_index);
 
     Ok(true)
 }

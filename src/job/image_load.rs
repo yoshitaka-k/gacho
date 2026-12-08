@@ -60,7 +60,7 @@ impl LoadJob {
         load_token.clear_pending();
 
         // 先読みする画像の候補を取得
-        let indices = job::unloaded_pages(config, files);
+        let indices = job::unloaded_indices(config, files);
         for index in indices {
             load_token.push(index);
         }
@@ -83,7 +83,7 @@ impl LoadJob {
         let mut forget_indices: HashSet<usize> = HashSet::new();
 
         // 忘れる画像の候補を取得
-        let loaded_indices = files.preloaded_pages()
+        let loaded_indices = files.preloaded_indices()
             .into_iter()
             .collect::<HashSet<usize>>();
 

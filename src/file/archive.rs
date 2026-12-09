@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::fs::File;
 use std::io::{Cursor, Read, BufReader};
 use std::sync::Arc;
@@ -29,8 +29,8 @@ pub(crate) struct ArchiveFile {
 /// アーカイブ情報を保持する構造体
 #[derive(Clone)]
 pub(crate) struct Archive {
-    /// 読み込み専用の zip:ZipArchive インスタンス
-    archive: Option<zip::ZipArchive<Cursor<Arc<[u8]>>>>,
+    /// アーカイブのパス
+    path: PathBuf,
 
     /// アーカイブ内のファイル
     files: Arc<[ArchiveFile]>,
@@ -40,9 +40,9 @@ pub(crate) struct Archive {
 impl Archive {
     /// 新しいアーカイブを作成
     /// * `return` - アーカイブのインスタンス
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(path: PathBuf) -> Self {
         Self {
-            archive: None,
+            path,
             files: Arc::new([]),
         }
     }
@@ -57,30 +57,10 @@ impl Archive {
     ///
     /// アーカイブ内のファイルの情報（ファイル名、幅・高さ）を集める
     ///
-    /// * `path` - アーカイブのパス
     /// * `return` - アーカイブを展開した結果
-    pub fn get_info(&mut self, path: &Path) -> error::Result<()> {
-        let file = File::open(path).map_err(|e| {
-            error::GachoError::from_io(e, path.to_path_buf())
-        })?;
-
-        let mut reader = BufReader::new(file);
-        let mut buffer = Vec::new();
-
-        // アーカイブファイルを読み込む
-        reader.read_to_end(&mut buffer).map_err(|e| {
-            error::GachoError::archive_error(
-                format!("Failed to read archive file: {}", e),
-            )
-        })?;
-
+    pub fn get_info(&mut self) -> error::Result<()> {
         // zip:ZipArchive のインスタンスを作成する
-        let mut archive = match zip::ZipArchive::new(Cursor::new(Arc::from(buffer))) {
-            Ok(archive) => archive,
-            Err(e) => return Err(error::GachoError::archive_error(
-                format!("Failed to create archive: {}", e),
-            )),
-        };
+        let mut archive = self.open()?;
 
         // アーカイブ内のファイル情報を集める
         let mut files = Vec::new();
@@ -133,19 +113,15 @@ impl Archive {
         // アーカイブ内のファイル情報を保存
         self.files = Arc::from(files);
 
-        // zip:ZipArchive のインスタンスを保存
-        self.archive = Some(archive);
-
         Ok(())
     }
 
     /// アーカイブ内のファイルのバイト列を取得する
     /// * `index` - アーカイブ内のファイルのインデックス
     /// * `return` - アーカイブから出したバイト列
-    pub fn get_bytes(&self, index: usize) -> error::Result<Vec<u8>> {
-        let Some(mut archive) = self.archive.clone() else {
-            return Err(error::GachoError::archive_error("Archive is not open"));
-        };
+    pub fn get_bytes(&mut self, index: usize) -> error::Result<Vec<u8>> {
+        // zip:ZipArchive のインスタンスを作成する
+        let mut archive = self.open()?;
 
         // アーカイブからファイルを取得する
         let mut file = archive.by_index(index).map_err(|e| {
@@ -172,6 +148,34 @@ impl Archive {
 
 /// private methods
 impl Archive {
+    /// アーカイブファイルを読み込む
+    /// * `return` - zip:ZipArchive のインスタンス
+    fn open(&mut self) -> error::Result<zip::ZipArchive<Cursor<Arc<[u8]>>>> {
+        let file = File::open(&self.path).map_err(|e| {
+            error::GachoError::from_io(e, self.path.clone())
+        })?;
+
+        let mut reader = BufReader::new(file);
+        let mut buffer = Vec::new();
+
+        // アーカイブファイルを読み込む
+        reader.read_to_end(&mut buffer).map_err(|e| {
+            error::GachoError::archive_error(
+                format!("Failed to read archive file: {}", e),
+            )
+        })?;
+
+        // zip:ZipArchive のインスタンスを作成する
+        let archive = match zip::ZipArchive::new(Cursor::new(Arc::from(buffer))) {
+            Ok(archive) => archive,
+            Err(e) => return Err(error::GachoError::archive_error(
+                format!("Failed to create archive: {}", e),
+            )),
+        };
+
+        Ok(archive)
+    }
+
     /// テキストをデコードする
     /// * `raw` - デコードするテキストのバイト列
     /// * `return` - デコードしたテキスト

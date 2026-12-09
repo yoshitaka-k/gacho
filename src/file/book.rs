@@ -394,8 +394,8 @@ impl Book {
     /// * `return` - 結果
     fn image_new_archive(&mut self, path: &Path) -> error::Result<()> {
         // アーカイブを作成
-        let mut archive = file::Archive::new();
-        archive.get_info(&path)?;
+        let mut archive = file::Archive::new(path.to_path_buf());
+        archive.get_info()?;
 
         // アーカイブ内のファイルを順番に処理
         for file in archive.files() {

@@ -171,7 +171,7 @@ impl LoadJob {
             let archive_index = *image.archive_index();
 
             // file::Archive をクローン
-            let archive = archive.clone();
+            let mut archive = archive.clone();
 
             // 世代トークンを作成
             let token: job::GenToken = job::GenToken {

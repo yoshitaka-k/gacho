@@ -55,3 +55,19 @@ pub fn duration_format(duration: u64) -> String {
         format!("{:.2} h", duration as f64 / 60.0 / 60.0 / 1000.0)
     }
 }
+
+/// 最適化開始時間を取得
+pub fn start_time() -> std::time::Instant {
+    std::time::Instant::now()
+}
+
+/// 最適化終了時間を取得
+/// * `start_time` - 最適化開始時間
+pub fn end_time(start_time: std::time::Instant) {
+    // 最適化終了時間を取得
+    let end_time = std::time::Instant::now();
+    // 最適化時間を計算
+    let duration = end_time.duration_since(start_time).as_millis();
+
+    log::info!("duration: {}", duration_format(duration as u64));
+}

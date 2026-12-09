@@ -1,14 +1,14 @@
 mod token;
 mod file_scan;
 mod book_scan;
-mod image_load;
+mod archive_load;
 
 pub(crate) use token::GenToken;
 pub(crate) use token::LoadToken;
 pub(crate) use token::{keep_indices, unloaded_indices};
 pub(crate) use file_scan::ScanJob as FileScanJob;
 pub(crate) use book_scan::ScanJob as BookScanJob;
-pub(crate) use image_load::LoadJob as ImageLoadJob;
+pub(crate) use archive_load::LoadJob as ArchiveLoadJob;
 
 use std::path::PathBuf;
 use crate::file;

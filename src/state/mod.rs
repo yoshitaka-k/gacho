@@ -19,7 +19,7 @@ pub(crate) struct State {
 pub(crate) struct Job {
     pub file_scan_job: job::FileScanJob,
     pub book_scan_job: job::BookScanJob,
-    pub image_load_job: job::ImageLoadJob,
+    pub archive_load_job: job::ArchiveLoadJob,
     pub update_job: update::UpdateJob,
 }
 

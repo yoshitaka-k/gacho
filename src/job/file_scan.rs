@@ -126,11 +126,11 @@ impl ScanJob {
 
     /// ジョブ結果を受信
     /// * `state` - アプリケーションの状態
-    /// * `image_load_job` - 画像読み込みジョブ
+    /// * `archive_load_job` - アーカイブ読み込みジョブ
     pub fn result(&self,
         state: &mut state::State,
         book_scan_job: &mut job::BookScanJob,
-        image_load_job: &mut job::ImageLoadJob,
+        archive_load_job: &mut job::ArchiveLoadJob,
     ) {
         // ジョブ結果を受信
         while let Ok((generation, result)) = self.result_rx.try_recv() {
@@ -142,7 +142,7 @@ impl ScanJob {
                 result,
                 &mut state.load_token,
                 book_scan_job,
-                image_load_job,
+                archive_load_job,
             );
         }
     }

@@ -60,7 +60,7 @@ impl Render {
         let job = state::Job {
             file_scan_job: job::FileScanJob::new(cc.egui_ctx.clone()),
             book_scan_job: job::BookScanJob::new(cc.egui_ctx.clone()),
-            image_load_job: job::ImageLoadJob::new(cc.egui_ctx.clone()),
+            archive_load_job: job::ArchiveLoadJob::new(cc.egui_ctx.clone()),
             update_job: update::UpdateJob::new(cc.egui_ctx.clone()),
         };
 
@@ -92,7 +92,7 @@ impl eframe::App for Render {
         self.open_from_os();
 
         // 画像読み込みを要求
-        self.job.image_load_job.request(
+        self.job.archive_load_job.request(
             &self.state.config,
             &mut self.state.files,
             &mut self.state.load_token,
@@ -121,17 +121,17 @@ impl Render {
         self.job.file_scan_job.result(
             &mut self.state,
             &mut self.job.book_scan_job,
-            &mut self.job.image_load_job,
+            &mut self.job.archive_load_job,
         );
 
         // 本のスキャンジョブ結果を取得
         self.job.book_scan_job.result(
             &mut self.state,
-            &mut self.job.image_load_job,
+            &mut self.job.archive_load_job,
         );
 
         // 画像読み込みジョブ結果を取得
-        self.job.image_load_job.result(
+        self.job.archive_load_job.result(
             &mut self.state.files,
             &mut self.state.load_token,
         );
@@ -217,7 +217,7 @@ impl Render {
             self.save_last_index();
 
             // 画像を忘れる
-            self.job.image_load_job.forget(
+            self.job.archive_load_job.forget(
                 &self.state.config,
                 &mut self.state.files,
             );

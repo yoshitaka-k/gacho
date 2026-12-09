@@ -21,7 +21,7 @@ pub(crate) fn setting_open(
 /// * `files` - 開いている本
 /// * `token` - 画像読み込みトークン
 /// * `file_scan_job` - ファイルのスキャンジョブ
-/// * `image_load_job` - 画像読み込みジョブ
+/// * `archive_load_job` - アーカイブ読み込みジョブ
 pub(crate) fn book_close(
     files: &mut file::OpenFiles,
     token: &mut job::LoadToken,
@@ -34,10 +34,10 @@ pub(crate) fn book_close(
     job.book_scan_job.stop_running();
 
     // 画像読み込みジョブを停止
-    job.image_load_job.stop_running();
+    job.archive_load_job.stop_running();
 
     // コンテキストの画像を忘れる
-    job.image_load_job.forget_all(files);
+    job.archive_load_job.forget_all(files);
 
     // 画像読み込みトークンをクリア
     token.clear();

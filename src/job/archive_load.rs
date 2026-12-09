@@ -240,7 +240,7 @@ impl LoadJob {
             if generation != self.generation.load(Ordering::Relaxed) { continue; }
 
             // 画像の読み込みを反映
-            files.image_load_result(result, token);
+            files.archive_load_result(result, token);
         }
     }
 

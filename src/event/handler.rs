@@ -24,7 +24,7 @@ pub(crate) fn handle(
                 &mut job.file_scan_job,
                 *state.config.open_last_page(),
             )?;
-            open_result(result, &mut state.load_token, &mut job.image_load_job)
+            open_result(result, &mut state.load_token, &mut job.archive_load_job)
         }
         // フォルダダイアログを開くイベント
         event::EventAction::FolderOpen => {
@@ -34,7 +34,7 @@ pub(crate) fn handle(
                 &mut job.file_scan_job,
                 *state.config.open_last_page(),
             )?;
-            open_result(result, &mut state.load_token, &mut job.image_load_job)
+            open_result(result, &mut state.load_token, &mut job.archive_load_job)
         }
         // ドラッグ&ドロップされたファイルを処理
         event::EventAction::DropOpen(files) => {
@@ -51,7 +51,7 @@ pub(crate) fn handle(
                 egui::ViewportCommand::Focus,
             );
 
-            open_result(result, &mut state.load_token, &mut job.image_load_job)
+            open_result(result, &mut state.load_token, &mut job.archive_load_job)
         }
         // 閉じるボタンイベント
         event::EventAction::Close => {
@@ -140,11 +140,11 @@ pub(crate) fn handle(
 fn open_result(
     result: bool,
     token: &mut job::LoadToken,
-    image_load_job: &mut job::ImageLoadJob,
+    archive_load_job: &mut job::ArchiveLoadJob,
 ) -> error::Result<event::ActionResult> {
     if result {
         // 画像読み込みジョブを停止
-        image_load_job.stop_running();
+        archive_load_job.stop_running();
 
         // 画像読み込みトークンをクリア
         token.clear();
@@ -173,7 +173,7 @@ fn book_move_result(
     job.book_scan_job.stop_running();
 
     // 画像読み込みジョブを停止
-    job.image_load_job.stop_running();
+    job.archive_load_job.stop_running();
 
     // 画像読み込みトークンをクリア
     state.load_token.clear();

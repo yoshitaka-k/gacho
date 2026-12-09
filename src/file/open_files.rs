@@ -406,13 +406,13 @@ impl OpenFiles {
     /// * `config` - 設定
     /// * `result` - スキャン結果
     /// * `token` - 画像読み込みトークン
-    /// * `image_load_job` - 画像読み込みジョブ
+    /// * `archive_load_job` - アーカイブ読み込みジョブ
     pub fn file_scan_result(&mut self,
         config: &config::Config,
         result: job::FileScanResult,
         token: &mut job::LoadToken,
         book_scan_job: &mut job::BookScanJob,
-        image_load_job: &mut job::ImageLoadJob,
+        archive_load_job: &mut job::ArchiveLoadJob,
     ) {
         match result {
             job::FileScanResult::Found { library, volume, book, index } => {
@@ -420,10 +420,10 @@ impl OpenFiles {
                 book_scan_job.stop_running();
 
                 // 画像読み込みジョブを停止
-                image_load_job.stop_running();
+                archive_load_job.stop_running();
 
                 // コンテキストの画像を忘れる
-                image_load_job.forget_all(self);
+                archive_load_job.forget_all(self);
 
                 // 画像読み込みトークンをクリア
                 token.clear();
@@ -445,20 +445,20 @@ impl OpenFiles {
     /// * `config` - 設定
     /// * `result` - スキャン結果
     /// * `token` - 画像読み込みトークン
-    /// * `image_load_job` - 画像読み込みジョブ
+    /// * `archive_load_job` - アーカイブ読み込みジョブ
     pub fn book_scan_result(&mut self,
         config: &config::Config,
         result: job::BookScanResult,
         token: &mut job::LoadToken,
-        image_load_job: &mut job::ImageLoadJob,
+        archive_load_job: &mut job::ArchiveLoadJob,
     ) {
         match result {
             job::BookScanResult::Found { book, index } => {
                 // 画像読み込みジョブを停止
-                image_load_job.stop_running();
+                archive_load_job.stop_running();
 
                 // コンテキストの画像を忘れる
-                image_load_job.forget_all(self);
+                archive_load_job.forget_all(self);
 
                 // 画像読み込みトークンをクリア
                 token.clear();
@@ -477,7 +477,7 @@ impl OpenFiles {
     /// 画像読み込み結果を取得
     /// * `result` - 画像読み込み結果
     /// * `token` - 画像読み込みトークン
-    pub fn image_load_result(&mut self,
+    pub fn archive_load_result(&mut self,
         result: job::LoadResult,
         token: &mut job::LoadToken,
     ) {

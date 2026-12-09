@@ -63,11 +63,12 @@ pub fn start_time() -> std::time::Instant {
 
 /// 最適化終了時間を取得
 /// * `start_time` - 最適化開始時間
-pub fn end_time(start_time: std::time::Instant) {
+/// * `message` - メッセージ
+pub fn end_time(start_time: std::time::Instant, message: &str) {
     // 最適化終了時間を取得
     let end_time = std::time::Instant::now();
     // 最適化時間を計算
     let duration = end_time.duration_since(start_time).as_millis();
 
-    log::info!("duration: {}", duration_format(duration as u64));
+    log::info!("{}: {}", message, duration_format(duration as u64));
 }

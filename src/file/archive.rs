@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 use std::fs::File;
-use std::io::{Cursor, Read, BufReader};
+use std::io::{Cursor, Read};
 use std::sync::Arc;
 use getset::{Getters, Setters};
 use image::ImageReader;
@@ -150,23 +150,13 @@ impl Archive {
 impl Archive {
     /// アーカイブファイルを読み込む
     /// * `return` - zip:ZipArchive のインスタンス
-    fn open(&mut self) -> error::Result<zip::ZipArchive<Cursor<Arc<[u8]>>>> {
+    fn open(&self) -> error::Result<zip::ZipArchive<File>> {
         let file = File::open(&self.path).map_err(|e| {
             error::GachoError::from_io(e, self.path.clone())
         })?;
 
-        let mut reader = BufReader::new(file);
-        let mut buffer = Vec::new();
-
-        // アーカイブファイルを読み込む
-        reader.read_to_end(&mut buffer).map_err(|e| {
-            error::GachoError::archive_error(
-                format!("Failed to read archive file: {}", e),
-            )
-        })?;
-
         // zip:ZipArchive のインスタンスを作成する
-        let archive = match zip::ZipArchive::new(Cursor::new(Arc::from(buffer))) {
+        let archive = match zip::ZipArchive::new(file) {
             Ok(archive) => archive,
             Err(e) => return Err(error::GachoError::archive_error(
                 format!("Failed to create archive: {}", e),

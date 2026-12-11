@@ -1,7 +1,6 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use getset::{Getters, Setters, MutGetters};
-use crate::{config, file};
 
 /// 世代トークン
 pub(crate) struct GenToken {
@@ -81,76 +80,4 @@ impl LoadToken {
     pub fn remove(&mut self, index: usize) {
         self.items.retain(|item| *item.index() != index);
     }
-}
-
-/// 読み込み済みページのインデックスを取得
-/// * `config` - 設定
-/// * `files` - ファイルのインスタンス
-/// * `return` - 読み込み済みページのインデックス
-pub(crate) fn keep_indices(
-    config: &config::Config,
-    files: &mut file::OpenFiles,
-) -> Vec<usize> {
-    let mut indices = Vec::new();
-
-    // 先読みページから読み込み済みページを取得
-    for index in preload_indices(config, files) {
-        if !files.is_index_loaded(index) { continue; }
-
-        indices.push(index);
-    }
-
-    indices
-}
-
-/// 未読み込みページのインデックスを取得
-/// * `config` - 設定
-/// * `files` - ファイルのインスタンス
-/// * `return` - 未読み込みページのインデックス
-pub(crate) fn unloaded_indices(
-    config: &config::Config,
-    files: &mut file::OpenFiles,
-) -> Vec<usize> {
-    let mut indices = Vec::new();
-
-    // 先読みページから未読み込みページを取得
-    for index in preload_indices(config, files) {
-        if files.is_index_loaded(index) { continue; }
-
-        indices.push(index);
-    }
-
-    indices
-}
-
-/// 先読みするページのインデックスを取得
-/// * `config` - 設定
-/// * `files` - ファイルのインスタンス
-/// * `return` - 先読みするページのインデックス
-fn preload_indices(
-    config: &config::Config,
-    files: &mut file::OpenFiles,
-) -> Vec<usize> {
-    let mut indices = Vec::new();
-
-    // 現在のページを先読み
-    for index in files.current_spread_index(None) {
-        // 画像読み込みトークンに追加
-        indices.push(index);
-    }
-
-    // 先読みするページ数を取得
-    for i in 1..=*config.preloading() {
-        // 前のページを先読み
-        for index in files.current_spread_index(Some(i as isize)) {
-            indices.push(index);
-        }
-
-        // 後のページを先読み
-        for index in files.current_spread_index(Some(-(i as isize))) {
-            indices.push(index);
-        }
-    }
-
-    indices
 }

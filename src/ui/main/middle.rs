@@ -96,24 +96,24 @@ fn ui_image(image_file: &file::Image) -> Option<egui::Image<'static>> {
 
 /// 画像を読み込む
 /// * `ui` - UI
-/// * `image` - 画像
-/// * `image_file` - 画像ファイル
+/// * `egui_image` - egui 画像
+/// * `image` - 画像ファイル
 /// * `display_size` - 表示サイズ
 /// * `is_loading` - 読み込み中かどうか
 /// * `error_token` - エラートークン
 /// * `return` - 読み込み完了
 fn image_load(
     ui: &mut egui::Ui,
-    image: egui::Image<'_>,
-    image_file: &file::Image,
+    egui_image: egui::Image<'_>,
+    image: &file::Image,
     display_size: egui::Vec2,
     is_loading: bool,
     error_token: &mut state::ErrorToken,
 ) {
-    match image.load_for_size(ui.ctx(), display_size) {
+    match egui_image.load_for_size(ui.ctx(), display_size) {
         // 読み込み完了
         Ok(egui::load::TexturePoll::Ready { .. }) => {
-            ui.add(image);
+            ui.add(egui_image);
         }
         // 読み込み中
         Ok(egui::load::TexturePoll::Pending { .. }) => {
@@ -123,7 +123,7 @@ fn image_load(
         }
         // 読み込みエラー
         Err(e) => {
-            let error = error::GachoError::file_error(e.to_string(), image_file.path().clone());
+            let error = error::GachoError::file_error(e.to_string(), image.path().clone());
             error_token.show(error);
         }
     }
@@ -170,11 +170,11 @@ fn image_viewer(
             }
 
             // 画像を表示
-            for (image_file, display_size) in images {
-                if let Some(image) = ui_image(image_file).map(|image| {
-                    image.fit_to_exact_size(display_size)
+            for (image, display_size) in images {
+                if let Some(egui_image) = ui_image(image).map(|i| {
+                    i.fit_to_exact_size(display_size)
                 }) {
-                    image_load(ui, image, image_file, display_size, true, error_token);
+                    image_load(ui, egui_image, image, display_size, true, error_token);
                 } else {
                     ui.spinner();
                 }

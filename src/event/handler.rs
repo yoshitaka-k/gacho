@@ -24,7 +24,7 @@ pub(crate) fn handle(
                 &mut job.file_scan_job,
                 *state.config.open_last_page(),
             )?;
-            open_result(result, &mut state.load_token, &mut job.archive_load_job)
+            open_result(result, &mut state.archive_load_token, &mut job.archive_load_job)
         }
         // フォルダダイアログを開くイベント
         event::EventAction::FolderOpen => {
@@ -34,7 +34,7 @@ pub(crate) fn handle(
                 &mut job.file_scan_job,
                 *state.config.open_last_page(),
             )?;
-            open_result(result, &mut state.load_token, &mut job.archive_load_job)
+            open_result(result, &mut state.archive_load_token, &mut job.archive_load_job)
         }
         // ドラッグ&ドロップされたファイルを処理
         event::EventAction::DropOpen(files) => {
@@ -51,14 +51,15 @@ pub(crate) fn handle(
                 egui::ViewportCommand::Focus,
             );
 
-            open_result(result, &mut state.load_token, &mut job.archive_load_job)
+            open_result(result, &mut state.archive_load_token, &mut job.archive_load_job)
         }
         // 閉じるボタンイベント
         event::EventAction::Close => {
             // 開いている本を閉じる
             button::book_close(
                 &mut state.files,
-                &mut state.load_token,
+                &mut state.archive_load_token,
+                &mut state.image_load_token,
                 job,
             );
             Ok(event::ActionResult::None)
@@ -172,11 +173,15 @@ fn book_move_result(
     // 本読み込みジョブを停止
     job.book_scan_job.stop_running();
 
-    // 画像読み込みジョブを停止
+    // アーカイブ読み込みジョブを停止
     job.archive_load_job.stop_running();
 
+    // 画像読み込みジョブを停止
+    job.image_load_job.stop_running();
+
     // 画像読み込みトークンをクリア
-    state.load_token.clear();
+    state.archive_load_token.clear();
+    state.image_load_token.clear();
 
     // 現在の本を取得
     let Some(path) = state.files.current_library_path() else {

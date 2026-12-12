@@ -12,7 +12,8 @@ pub(crate) struct State {
     pub setting_token: SettingToken,
     pub update_token: update::UpdateToken,
     pub error_token: ErrorToken,
-    pub load_token: job::LoadToken,
+    pub archive_load_token: job::LoadToken,
+    pub image_load_token: job::LoadToken,
 }
 
 /// ジョブ
@@ -20,6 +21,7 @@ pub(crate) struct Job {
     pub file_scan_job: job::FileScanJob,
     pub book_scan_job: job::BookScanJob,
     pub archive_load_job: job::ArchiveLoadJob,
+    pub image_load_job: job::ImageLoadJob,
     pub update_job: update::UpdateJob,
 }
 

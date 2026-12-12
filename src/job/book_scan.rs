@@ -100,9 +100,11 @@ impl ScanJob {
     /// ジョブ結果を受信
     /// * `state` - アプリケーションの状態
     /// * `archive_load_job` - アーカイブ読み込みジョブ
+    /// * `image_load_job` - 画像読み込みジョブ
     pub fn result(&self,
         state: &mut state::State,
         archive_load_job: &mut job::ArchiveLoadJob,
+        image_load_job: &mut job::ImageLoadJob,
     ) {
         // ジョブ結果を受信
         while let Ok((generation, result)) = self.result_rx.try_recv() {
@@ -112,8 +114,9 @@ impl ScanJob {
             state.files.book_scan_result(
                 &state.config,
                 result,
-                &mut state.load_token,
+                &mut state.archive_load_token,
                 archive_load_job,
+                image_load_job,
             );
         }
     }

@@ -33,6 +33,10 @@ pub struct Image {
     #[getset(set = "pub")]
     bytes: Arc<[u8]>,
 
+    /// egui のテクスチャ
+    #[getset(set = "pub")]
+    texture: Option<egui::TextureHandle>,
+
     /// アーカイブ内のファイルのインデックス
     archive_index: usize,
 }
@@ -97,6 +101,7 @@ impl Image {
             extension,
             dimension,
             bytes,
+            texture: None,
             archive_index: archive_index.unwrap_or(0),
         })
     }

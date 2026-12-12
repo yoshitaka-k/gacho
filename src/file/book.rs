@@ -86,6 +86,29 @@ impl Book {
         Ok(())
     }
 
+    /// インデックスからファイルを設定
+    /// * `ctx` - egui のコンテキスト
+    /// * `index` - Images のインデックス（0 ～ len()-1）
+    /// * `color_image` - リサイズ後のピクセル配列
+    pub fn set_image_texture(&mut self,
+        ctx: &egui::Context,
+        index: usize,
+        color_image: egui::ColorImage,
+    ) -> error::Result<()> {
+        if index >= self.len() { return Ok(()); }
+        let image = self.images.get_mut(index).ok_or_else(|| {
+            error::GachoError::index_error(index)
+        })?;
+
+        // GPU テクスチャとして読み込み、テクスチャハンドルを取得
+        let texture = ctx.load_texture(image.file_name().to_string(), color_image, egui::TextureOptions::default());
+
+        // テクスチャハンドルを設定
+        image.set_texture(Some(texture));
+
+        Ok(())
+    }
+
     /// インデックスからファイルを取得
     /// * `index` - インデックス
     /// * `return` - Image のインスタンス

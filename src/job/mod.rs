@@ -2,12 +2,14 @@ mod token;
 mod file_scan;
 mod book_scan;
 mod archive_load;
+mod image_load;
 
 pub(crate) use token::GenToken;
 pub(crate) use token::LoadToken;
 pub(crate) use file_scan::ScanJob as FileScanJob;
 pub(crate) use book_scan::ScanJob as BookScanJob;
 pub(crate) use archive_load::LoadJob as ArchiveLoadJob;
+pub(crate) use image_load::LoadJob as ImageLoadJob;
 
 use std::path::PathBuf;
 use crate::{config, file};
@@ -33,8 +35,19 @@ pub(crate) enum BookScanResult {
     Failed { path: PathBuf, error: String },
 }
 
-pub(crate) enum LoadResult {
+/// 画像読み込み結果
+/// * `Found` - 画像のインデックスと、ピクセル配列
+/// * `Failed` - 画像が見つからなかった
+pub(crate) enum ArchiveLoadResult {
     Found { index: usize, bytes: Vec<u8> },
+    Failed { index: usize, error: String },
+}
+
+/// 画像読み込み結果
+/// * `Found` - 画像のインデックスと、ピクセル配列
+/// * `Failed` - 画像が見つからなかった
+pub(crate) enum ImageLoadResult {
+    Found { index: usize, color_image: egui::ColorImage },
     Failed { index: usize, error: String },
 }
 
@@ -71,6 +84,29 @@ pub(crate) fn unloaded_indices(
     // 先読みページから未読み込みページを取得
     for index in preload_indices(config, files) {
         if files.is_index_loaded(index) { continue; }
+
+        indices.push(index);
+    }
+
+    indices
+}
+
+/// テクスチャ化されていないページのインデックスを取得
+/// * `config` - 設定
+/// * `files` - ファイルのインデックス
+/// * `return` - テクスチャ化されていないページのインデックス
+pub(crate) fn untextured_indices(
+    config: &config::Config,
+    files: &mut file::OpenFiles,
+) -> Vec<usize> {
+    let mut indices = Vec::new();
+
+    for index in preload_indices(config, files) {
+        // テクスチャ化されているページはスキップ
+        if files.is_index_textured(index) { continue; }
+
+        // アーカイブでバイト列が空のページはスキップ
+        if files.is_index_archived(index) { continue; }
 
         indices.push(index);
     }

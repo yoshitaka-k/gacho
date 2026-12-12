@@ -53,7 +53,8 @@ impl Render {
             setting_token: state::SettingToken::new(),
             update_token: update::UpdateToken::new(),
             error_token: state::ErrorToken::new(),
-            load_token: job::LoadToken::new(),
+            archive_load_token: job::LoadToken::new(),
+            image_load_token: job::LoadToken::new(),
         };
 
         // ジョブを作成
@@ -61,6 +62,7 @@ impl Render {
             file_scan_job: job::FileScanJob::new(cc.egui_ctx.clone()),
             book_scan_job: job::BookScanJob::new(cc.egui_ctx.clone()),
             archive_load_job: job::ArchiveLoadJob::new(cc.egui_ctx.clone()),
+            image_load_job: job::ImageLoadJob::new(cc.egui_ctx.clone()),
             update_job: update::UpdateJob::new(cc.egui_ctx.clone()),
         };
 
@@ -86,17 +88,13 @@ impl eframe::App for Render {
     /// * `frame` - フレーム
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         // ジョブ結果を取得
-        self.job_results();
+        self.job_results(ui.ctx());
 
         // OS から渡されたファイルを処理
         self.open_from_os();
 
-        // 画像読み込みを要求
-        self.job.archive_load_job.request(
-            &self.state.config,
-            &mut self.state.files,
-            &mut self.state.load_token,
-        );
+        // ジョブの実行リクエスト
+        self.job_requests();
 
         // 入力イベントを処理
         self.input_events(ui);
@@ -116,24 +114,33 @@ impl eframe::App for Render {
 /// private methods
 impl Render {
     /// ジョブ結果を取得
-    fn job_results(&mut self) {
+    fn job_results(&mut self, ctx: &egui::Context) {
         // 本のスキャンジョブ結果を取得
         self.job.file_scan_job.result(
             &mut self.state,
             &mut self.job.book_scan_job,
             &mut self.job.archive_load_job,
+            &mut self.job.image_load_job,
         );
 
         // 本のスキャンジョブ結果を取得
         self.job.book_scan_job.result(
             &mut self.state,
             &mut self.job.archive_load_job,
+            &mut self.job.image_load_job,
+        );
+
+        // アーカイブ読み込みジョブ結果を取得
+        self.job.archive_load_job.result(
+            &mut self.state.files,
+            &mut self.state.archive_load_token,
         );
 
         // 画像読み込みジョブ結果を取得
-        self.job.archive_load_job.result(
+        self.job.image_load_job.result(
+            ctx,
             &mut self.state.files,
-            &mut self.state.load_token,
+            &mut self.state.image_load_token,
         );
 
         // 更新結果を取得
@@ -156,6 +163,23 @@ impl Render {
 
         // ファイルを開く結果を処理
         self.open_result(result);
+    }
+
+    /// ジョブの実行リクエスト
+    fn job_requests(&mut self) {
+        // アーカイブ読み込みジョブを実行リクエスト
+        self.job.archive_load_job.request(
+            &self.state.config,
+            &mut self.state.files,
+            &mut self.state.archive_load_token,
+        );
+
+        // 画像読み込みジョブを実行リクエスト
+        self.job.image_load_job.request(
+            &self.state.config,
+            &mut self.state.files,
+            &mut self.state.image_load_token,
+        );
     }
 
     /// 入力イベントを処理
@@ -237,7 +261,8 @@ impl Render {
                 self.save_last_index();
 
                 // 画像読み込みトークンをクリア
-                self.state.load_token.clear();
+                self.state.archive_load_token.clear();
+                self.state.image_load_token.clear();
 
                 // 画面に表示させるページリストを作成
                 self.state.files.build_spreads(

@@ -20,9 +20,9 @@ pub(crate) struct LoadJob {
     ctx: egui::Context,
 
     /// ジョブ結果を送信するチャネル
-    result_tx: mpsc::Sender<(u64, job::LoadResult)>,
+    result_tx: mpsc::Sender<(u64, job::ArchiveLoadResult)>,
     /// ジョブ結果を受信するチャネル
-    result_rx: mpsc::Receiver<(u64, job::LoadResult)>,
+    result_rx: mpsc::Receiver<(u64, job::ArchiveLoadResult)>,
 
     /// ジョブ実行世代
     generation: Arc<AtomicU64>,
@@ -200,11 +200,11 @@ impl LoadJob {
 
                 let result = match result {
                     // ファイルのバイト列を取得
-                    Ok(Ok(bytes)) => job::LoadResult::Found { index, bytes },
+                    Ok(Ok(bytes)) => job::ArchiveLoadResult::Found { index, bytes },
                     // get_bytes() 失敗
-                    Ok(Err(e)) => job::LoadResult::Failed { index, error: e.to_string() },
+                    Ok(Err(e)) => job::ArchiveLoadResult::Failed { index, error: e.to_string() },
                     // クロージャ内でパニック
-                    Err(_) => job::LoadResult::Failed { index, error: "panic error.".to_string() },
+                    Err(_) => job::ArchiveLoadResult::Failed { index, error: "panic error.".to_string() },
                 };
 
                 // 実行カウントを減少
@@ -239,7 +239,7 @@ impl LoadJob {
             // 世代が一致していない場合はスキップ
             if generation != self.generation.load(Ordering::Relaxed) { continue; }
 
-            // 画像の読み込みを反映
+            // アーカイブ内の画像の読み込みを反映
             files.archive_load_result(result, token);
         }
     }

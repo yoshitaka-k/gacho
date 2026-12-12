@@ -19,12 +19,13 @@ pub(crate) fn setting_open(
 
 /// 本を閉じる
 /// * `files` - 開いている本
-/// * `token` - 画像読み込みトークン
-/// * `file_scan_job` - ファイルのスキャンジョブ
-/// * `archive_load_job` - アーカイブ読み込みジョブ
+/// * `archive_load_token` - アーカイブ読み込みトークン
+/// * `image_load_token` - 画像読み込みトークン
+/// * `job` - ジョブ
 pub(crate) fn book_close(
     files: &mut file::OpenFiles,
-    token: &mut job::LoadToken,
+    archive_load_token: &mut job::LoadToken,
+    image_load_token: &mut job::LoadToken,
     job: &mut state::Job,
 ) {
     // ファイル読み込みジョブを停止
@@ -33,14 +34,18 @@ pub(crate) fn book_close(
     // 本読み込みジョブを停止
     job.book_scan_job.stop_running();
 
-    // 画像読み込みジョブを停止
+    // アーカイブ読み込みジョブを停止
     job.archive_load_job.stop_running();
+
+    // 画像読み込みジョブを停止
+    job.image_load_job.stop_running();
 
     // コンテキストの画像を忘れる
     job.archive_load_job.forget_all(files);
 
     // 画像読み込みトークンをクリア
-    token.clear();
+    archive_load_token.clear();
+    image_load_token.clear();
 
     // 開いている本を閉じる
     files.clear();

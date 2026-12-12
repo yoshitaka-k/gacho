@@ -1,4 +1,3 @@
-use std::sync::Arc;
 use crate::{state, config, error, event, file};
 
 /// メインパネルを表示する
@@ -47,14 +46,18 @@ pub(crate) fn view(
             // 前の画像を先読み
             if let Ok(images) = files.spread_images(Some(i as isize)) {
                 for image_file in images {
-                    let _ = ui_image(&image_file).load_for_size(ui.ctx(), available);
+                    if let Some(image) = ui_image(&image_file) {
+                        let _ = image.load_for_size(ui.ctx(), available);
+                    }
                 }
             }
 
             // 後の画像を先読み
             if let Ok(images) = files.spread_images(Some(-(i as isize))) {
                 for image_file in images {
-                    let _ = ui_image(&image_file).load_for_size(ui.ctx(), available);
+                    if let Some(image) = ui_image(&image_file) {
+                        let _ = image.load_for_size(ui.ctx(), available);
+                    }
                 }
             }
         }
@@ -77,20 +80,18 @@ pub(crate) fn view(
 /// 画像を表示する
 /// * `image_file` - 画像ファイル
 /// * `return` - 画像
-fn ui_image(image_file: &file::Image) -> egui::Image<'static> {
-    // 画像の URI を取得
-    let uri = image_file.uri();
-
-    // バイト列かどうかを判断
-    let image = if image_file.is_archive() {
-        egui::Image::from_bytes(uri, Arc::clone(&image_file.bytes()))
+fn ui_image(image_file: &file::Image) -> Option<egui::Image<'static>> {
+    // テクスチャがある場合はテクスチャを表示
+    let image = if let Some(texture) = image_file.texture() {
+        Some(egui::Image::new(texture))
     } else {
-        egui::Image::new(uri)
+        None
     };
 
-    // 画像を表示
-    image.maintain_aspect_ratio(true)
-        .show_loading_spinner(false)
+    image.map(|image| {
+        image.maintain_aspect_ratio(true)
+            .show_loading_spinner(false)
+    })
 }
 
 /// 画像を読み込む
@@ -170,8 +171,13 @@ fn image_viewer(
 
             // 画像を表示
             for (image_file, display_size) in images {
-                let image = ui_image(image_file).fit_to_exact_size(display_size);
-                image_load(ui, image, image_file, display_size, true, error_token);
+                if let Some(image) = ui_image(image_file).map(|image| {
+                    image.fit_to_exact_size(display_size)
+                }) {
+                    image_load(ui, image, image_file, display_size, true, error_token);
+                } else {
+                    ui.spinner();
+                }
             }
         });
     });

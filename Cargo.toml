@@ -1,6 +1,6 @@
 [package]
 name = "gacho"
-version = "1.14.14"
+version = "1.14.15"
 edition = "2024"
 description = "Comic Book ZIP viewer"
 authors = ["yoshitaka-k"]

@@ -1840,7 +1840,7 @@ dependencies = [
 
 [[package]]
 name = "gacho"
-version = "1.14.14"
+version = "1.14.15"
 dependencies = [
  "chrono",
  "eframe",

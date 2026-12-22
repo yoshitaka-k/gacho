@@ -16,7 +16,7 @@
   <img alt="GitHub code size in bytes" src="https://img.shields.io/github/languages/code-size/yoshitaka-k/gacho">
 </p>
 
-Rust の勉強がてら、自分用に CBZビューア ってことで、Gacho（画帳）を作ってみようと思って作成なぅ。
+自分用に CBZビューア ってことで、Gacho（画帳）を作ってみようと思って作成なぅ。
 
 フォルダやアーカイブ、画像をドロップすると、その本を開きます。同じフォルダのアーカイブは自然順につながっていて、最後のページの次で次の本へ、最初のページの前で前の本へ移ります。数字は数値として比べ、全角の ASCII は半角に揃えてから並べます。
 
